@@ -5,10 +5,11 @@ type Props = {
   guesses: GuessItem[]
   canGuess: boolean
   isPainter: boolean
+  solved?: boolean
   onGuess: (text: string) => Promise<string | null>
 }
 
-export default function GuessPanel({ guesses, canGuess, isPainter, onGuess }: Props) {
+export default function GuessPanel({ guesses, canGuess, isPainter, solved, onGuess }: Props) {
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -41,7 +42,7 @@ export default function GuessPanel({ guesses, canGuess, isPainter, onGuess }: Pr
       >
         {guesses.length === 0 && (
           <li className="py-6 text-center text-sm text-ink/60">
-            {isPainter ? 'حدس‌های حریف اینجا نشان داده می‌شود.' : 'هر چه به ذهنت می‌رسد بنویس!'}
+            {isPainter ? 'حدس‌های بازیکن‌ها اینجا نشان داده می‌شود.' : 'هر چه به ذهنت می‌رسد بنویس!'}
           </li>
         )}
         {guesses.map((g) => (
@@ -77,7 +78,11 @@ export default function GuessPanel({ guesses, canGuess, isPainter, onGuess }: Pr
         </form>
       ) : (
         <p className="rounded-xl bg-saffron-soft px-3 py-2 text-center text-sm font-bold">
-          {isPainter ? 'تو نقاشی؛ فقط بکش و منتظر حدس حریف باش.' : 'منتظر شروع نقاشی باش.'}
+          {isPainter
+            ? 'تو نقاشی؛ فقط بکش و منتظر حدس بقیه باش.'
+            : solved
+              ? 'درست حدس زدی! منتظر بقیه باش و حدس‌هایشان را ببین.'
+              : 'منتظر شروع نقاشی باش.'}
         </p>
       )}
       {error && <p role="alert" className="mt-2 text-sm font-bold text-anar">{error}</p>}

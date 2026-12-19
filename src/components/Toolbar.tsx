@@ -15,11 +15,12 @@ type Props = {
   width: number
   onWidth: (w: number) => void
   onClear: () => void
+  onUndo: () => void
 }
 
 const icon = 'h-5 w-5'
 
-export default function Toolbar({ tool, onTool, color, onColor, width, onWidth, onClear }: Props) {
+export default function Toolbar({ tool, onTool, color, onColor, width, onWidth, onClear, onUndo }: Props) {
   const [confirmClear, setConfirmClear] = useState(false)
   const timer = useRef<number | undefined>(undefined)
   useEffect(() => () => window.clearTimeout(timer.current), [])
@@ -61,7 +62,14 @@ export default function Toolbar({ tool, onTool, color, onColor, width, onWidth, 
           </svg>
           پاک‌کن
         </button>
-        <button className={confirmClear ? 'btn-danger ms-auto' : 'btn-plain ms-auto'} onClick={clear}>
+        <button className="btn-plain ms-auto" onClick={onUndo}>
+          <svg viewBox="0 0 24 24" className={icon} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M9 14L4 9l5-5" />
+            <path d="M4 9h10a6 6 0 0 1 0 12h-3" />
+          </svg>
+          برگردان
+        </button>
+        <button className={confirmClear ? 'btn-danger' : 'btn-plain'} onClick={clear}>
           <svg viewBox="0 0 24 24" className={icon} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />
           </svg>
@@ -70,10 +78,10 @@ export default function Toolbar({ tool, onTool, color, onColor, width, onWidth, 
       </div>
 
       <div role="group" aria-label="رنگ‌ها" className="flex flex-wrap items-center gap-2">
-        {PALETTE.map((c) => (
+        {PALETTE.map((c, i) => (
           <button
             key={c}
-            aria-label={`رنگ ${c}`}
+            aria-label={`رنگ شماره ${i + 1}`}
             aria-pressed={tool === 'pen' && color === c}
             onClick={() => {
               onColor(c)

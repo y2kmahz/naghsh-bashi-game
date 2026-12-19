@@ -20,6 +20,7 @@ type Stroke = StrokeData & { d: string }
 
 export type BoardHandle = {
   clear: () => void
+  undo: () => void
   handleDraw: (payload: any) => void
   handleSyncRequest: (payload: any) => void
 }
@@ -129,10 +130,21 @@ const DrawingBoard = forwardRef<BoardHandle, Props>(function DrawingBoard(
         send('draw', { kind: 'clear', rid: roundKey, from: myId })
         scheduleRender()
       },
+      undo() {
+        flush()
+        const removed = strokesRef.current.pop()
+        if (!removed) return
+        currentRef.current = null
+        pendingRef.current = null
+        send('draw', { kind: 'undo', rid: roundKey, from: myId, sid: removed.sid })
+        scheduleRender()
+      },
       handleDraw(p) {
         if (!p || p.rid !== roundKey || p.from !== painterId || isPainter) return
         if (p.kind === 'clear') {
           strokesRef.current = []
+        } else if (p.kind === 'undo') {
+          strokesRef.current = strokesRef.current.filter((s) => s.sid !== p.sid)
         } else if (p.kind === 'stroke') {
           upsert({ sid: p.sid, color: p.color, width: p.width, pts: p.pts ?? [] }, false)
         } else if (p.kind === 'full') {
