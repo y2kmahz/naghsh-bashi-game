@@ -95,21 +95,15 @@ git push -u origin main
 (به‌جای `USERNAME` نام کاربری خودتان را بنویسید و قبلاً یک مخزن خالی در GitHub بسازید.)
 فایل `.env` در `.gitignore` است و به GitHub نمی‌رود.
 
-## انتشار روی Cloudflare Pages
+## انتشار روی Cloudflare (Workers با خروجی استاتیک)
 
-1. در داشبورد Cloudflare: **Workers & Pages ← Create ← Pages ← Connect to Git**
-2. مخزن `naqqashbashi` را انتخاب کنید.
-3. تنظیمات ساخت:
-   - Framework preset: `React (Vite)` یا None
-   - Build command: `npm run build`
-   - Build output directory: `dist`
-4. در بخش **Environment variables** این‌ها را اضافه کنید:
-   - `VITE_SUPABASE_URL`
-   - `VITE_SUPABASE_PUBLISHABLE_KEY`
-   - `NODE_VERSION` = `20`
-5. **Save and Deploy** را بزنید.
+فایل `wrangler.jsonc` پوشه‌ی `dist` را به‌عنوان فایل‌های استاتیک منتشر می‌کند و لینک‌هایی مثل `/room/123456` را به `index.html` می‌فرستد.
 
-فایل `public/_redirects` باعث می‌شود لینک‌هایی مثل `/room/123456` بعد از رفرش هم کار کنند.
+1. در داشبورد Cloudflare: **Workers & Pages ← Create ← Import a repository** و مخزن را انتخاب کنید.
+2. Build command: `npm run build`
+3. Deploy command: `npx wrangler deploy`
+4. متغیرهای ساخت (Build variables): `VITE_SUPABASE_URL`، `VITE_SUPABASE_PUBLISHABLE_KEY` و `NODE_VERSION` = `20`
+5. نام پروژه در Cloudflare باید با `name` داخل `wrangler.jsonc` یکی باشد.
 
 ## امنیت (خلاصه)
 
