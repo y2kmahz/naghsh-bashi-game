@@ -9,16 +9,18 @@ import StatusBar from '../components/StatusBar'
 import GuessPanel from '../components/GuessPanel'
 import WordPicker from '../components/WordPicker'
 import ResultBanner from '../components/ResultBanner'
-import WaitingCard from '../components/WaitingCard'
+import PasswordForm from '../components/PasswordForm'
+import LobbyCard from '../components/LobbyCard'
 import { useToast } from '../components/Toast'
 import { useNow } from '../hooks/useNow'
 import { useRoomChannel } from '../hooks/useRoomChannel'
 import { api, ApiError } from '../lib/api'
 import { getNickname, setNickname, validNickname } from '../lib/identity'
-import { copyText, formatCode, inviteLink } from '../lib/persian'
+import { copyText, formatCode, inviteLink, toFa } from '../lib/persian'
 import type { RoomState } from '../lib/types'
 
 const FATAL_CODES = ['room_not_found', 'room_full', 'nickname_taken', 'bad_nickname']
+const GATE_CODES = ['password_required', 'wrong_password', 'too_many_attempts']
 
 export default function Room() {
   const { code = '' } = useParams()
@@ -30,13 +32,17 @@ export default function Room() {
   const [nickInvalid, setNickInvalid] = useState(false)
   const [state, setState] = useState<RoomState | null>(null)
   const [fatal, setFatal] = useState<{ code: string; message: string } | null>(null)
+  const [gate, setGate] = useState<{ code: string; message: string } | null>(null)
   const [connError, setConnError] = useState(false)
   const [picking, setPicking] = useState(false)
+  const [starting, setStarting] = useState(false)
+  const [confirmEnd, setConfirmEnd] = useState(false)
 
   const [tool, setTool] = useState<Tool>('pen')
   const [color, setColor] = useState(PALETTE[0])
   const [width, setWidth] = useState(8)
 
+  const pwRef = useRef<string | undefined>(undefined)
   const nickRef = useRef(nick)
   nickRef.current = nick
   const offsetRef = useRef(0)
@@ -53,7 +59,7 @@ export default function Room() {
         s = await api.getRoomState(code)
       } catch (e) {
         if (e instanceof ApiError && e.code === 'not_member') {
-          await api.joinRoom(code, nickRef.current.trim())
+          await api.joinRoom(code, nickRef.current.trim(), pwRef.current)
           s = await api.getRoomState(code)
         } else {
           throw e
@@ -64,7 +70,11 @@ export default function Room() {
       setFatal(null)
       setConnError(false)
     } catch (e) {
-      if (e instanceof ApiError && FATAL_CODES.includes(e.code)) {
+      if (e instanceof ApiError && GATE_CODES.includes(e.code)) {
+        pwRef.current = undefined
+        setGate({ code: e.code, message: e.message })
+        setConnError(false)
+      } else if (e instanceof ApiError && FATAL_CODES.includes(e.code)) {
         setFatal({ code: e.code, message: e.message })
       } else {
         setConnError(true)
@@ -74,18 +84,18 @@ export default function Room() {
     }
   }, [code])
 
-  const { send, subscribed } = useRoomChannel(code, {
+  const { send, subscribed } = useRoomChannel(state?.room.channel_key ?? null, {
     onDraw: (p) => boardRef.current?.handleDraw(p),
     onSyncRequest: (p) => boardRef.current?.handleSyncRequest(p),
     onPing: () => void refresh(),
   })
 
   useEffect(() => {
-    if (!nickReady || fatal) return
+    if (!nickReady || fatal || gate) return
     void refresh()
     const id = window.setInterval(refresh, 2000)
     return () => window.clearInterval(id)
-  }, [nickReady, fatal, refresh])
+  }, [nickReady, fatal, gate, refresh])
 
   const serverNow = now + offsetRef.current
   const round = state?.round ?? null
@@ -142,6 +152,35 @@ export default function Room() {
     }
   }
 
+  const startGame = async () => {
+    setStarting(true)
+    try {
+      await api.startGame(code)
+      send('ping')
+    } catch (e) {
+      toast.show(e instanceof ApiError ? e.message : 'شروع بازی انجام نشد')
+    } finally {
+      await refresh()
+      setStarting(false)
+    }
+  }
+
+  const endGame = async () => {
+    if (!confirmEnd) {
+      setConfirmEnd(true)
+      window.setTimeout(() => setConfirmEnd(false), 3000)
+      return
+    }
+    setConfirmEnd(false)
+    try {
+      await api.endGame(code)
+      send('ping')
+    } catch (e) {
+      toast.show(e instanceof ApiError ? e.message : 'پایان بازی انجام نشد')
+    }
+    await refresh()
+  }
+
   const copyInvite = async () => {
     const ok = await copyText(inviteLink(code))
     toast.show(ok ? 'لینک دعوت کپی شد' : 'کپی انجام نشد؛ لینک را دستی بردار')
@@ -194,6 +233,25 @@ export default function Room() {
     )
   }
 
+  if (gate) {
+    return (
+      <Shell>
+        <div className="card mx-auto mt-10 max-w-md p-6">
+          <PasswordForm
+            title="این اتاق خصوصی است"
+            description="برای ورود، رمزی را که سازنده‌ی اتاق به تو داده وارد کن."
+            error={gate.code === 'password_required' ? null : gate.message}
+            onSubmit={(pw) => {
+              pwRef.current = pw
+              setGate(null)
+            }}
+            onCancel={() => navigate('/')}
+          />
+        </div>
+      </Shell>
+    )
+  }
+
   if (!state) {
     return (
       <Shell>
@@ -218,6 +276,11 @@ export default function Room() {
           <button className="btn-plain px-3 py-2 text-sm" onClick={() => void copyInvite()}>
             کپی لینک دعوت
           </button>
+          {inGame && me.is_host && (
+            <button className={`${confirmEnd ? 'btn-danger' : 'btn-plain'} px-3 py-2 text-sm`} onClick={() => void endGame()}>
+              {confirmEnd ? 'مطمئنی؟ دوباره بزن' : 'پایان بازی'}
+            </button>
+          )}
           <button className="btn-danger px-3 py-2 text-sm" onClick={() => void leave()}>
             خروج
           </button>
@@ -231,10 +294,10 @@ export default function Room() {
       )}
 
       {!inGame ? (
-        <WaitingCard code={room.code} name={room.name} isPublic={room.is_public} />
+        <LobbyCard state={state} busy={starting} onStart={() => void startGame()} />
       ) : (
         <div className="grid gap-3 lg:grid-cols-[16rem_minmax(0,1fr)_20rem] lg:items-start">
-          <Scoreboard players={state.players} />
+          <Scoreboard players={state.players} nextPainterId={round.next_painter_id} />
 
           <div className="flex min-w-0 flex-col gap-3">
             <StatusBar
@@ -248,11 +311,19 @@ export default function Room() {
                     : `${painterNick} دارد کلمه انتخاب می‌کند`
                   : isPainter
                     ? 'تو نقاشی! این را بکش:'
-                    : `${painterNick} نقاشی می‌کشد`
+                    : round.me_guessed
+                      ? `درست حدس زدی! (+${toFa(round.my_points)})`
+                      : `${painterNick} نقاشی می‌کشد`
               }
-              detail={round.status === 'drawing' && !isPainter ? 'حدس بزن چه می‌کشد' : undefined}
-              word={isPainter && round.status === 'drawing' ? round.word : undefined}
-              hintLength={!isPainter && round.status === 'drawing' ? round.word_length : null}
+              detail={
+                round.status !== 'drawing'
+                  ? undefined
+                  : isPainter || round.me_guessed
+                    ? `${toFa(round.solved_count)} از ${toFa(round.needed)} نفر درست حدس زده‌اند`
+                    : `حدس بزن چه می‌کشد · ${toFa(round.solved_count)} از ${toFa(round.needed)} نفر حدس زده‌اند`
+              }
+              word={round.status === 'drawing' ? round.word : undefined}
+              hintLength={!round.word && round.status === 'drawing' ? round.word_length : null}
             />
 
             <DrawingBoard
@@ -277,7 +348,7 @@ export default function Room() {
                 </div>
               )}
               {state.last_result && serverNow - Date.parse(state.last_result.at) < 6000 && (
-                <ResultBanner result={state.last_result} myId={me.id} />
+                <ResultBanner result={state.last_result} myName={me.nickname} />
               )}
             </DrawingBoard>
 
@@ -290,13 +361,15 @@ export default function Room() {
                 width={width}
                 onWidth={setWidth}
                 onClear={() => boardRef.current?.clear()}
+                onUndo={() => boardRef.current?.undo()}
               />
             )}
           </div>
 
           <GuessPanel
             guesses={state.guesses}
-            canGuess={!isPainter && round.status === 'drawing'}
+            canGuess={!isPainter && round.status === 'drawing' && !round.me_guessed}
+            solved={round.me_guessed}
             isPainter={isPainter}
             onGuess={guess}
           />

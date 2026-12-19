@@ -4,6 +4,7 @@ import Logo from '../components/Logo'
 import HeroCanvas from '../components/HeroCanvas'
 import NicknameField from '../components/NicknameField'
 import CreateRoomDialog from '../components/CreateRoomDialog'
+import PasswordForm from '../components/PasswordForm'
 import { useToast } from '../components/Toast'
 import { api, ApiError } from '../lib/api'
 import { getNickname, setNickname, validNickname } from '../lib/identity'
@@ -20,12 +21,15 @@ export default function Home() {
   const [showCreate, setShowCreate] = useState(false)
   const [creating, setCreating] = useState(false)
   const [createError, setCreateError] = useState<string | null>(null)
+  const [pwRoom, setPwRoom] = useState<PublicRoom | null>(null)
+  const [pwBusy, setPwBusy] = useState(false)
+  const [pwError, setPwError] = useState<string | null>(null)
   const [codeInput, setCodeInput] = useState('')
   const [codeError, setCodeError] = useState<string | null>(null)
 
   const loadRooms = useCallback(async () => {
     try {
-      setRooms(await api.listPublicRooms())
+      setRooms(await api.listRooms())
       setRoomsError(false)
     } catch {
       setRoomsError(true)
@@ -57,11 +61,11 @@ export default function Home() {
     setShowCreate(true)
   }
 
-  const createRoom = async (name: string, isPublic: boolean) => {
+  const createRoom = async (name: string, isPublic: boolean, password: string, maxPlayers: number) => {
     setCreating(true)
     setCreateError(null)
     try {
-      const { code } = await api.createRoom(nick.trim(), name, isPublic)
+      const { code } = await api.createRoom(nick.trim(), name, isPublic, password, maxPlayers)
       navigate(`/room/${code}`)
     } catch (e) {
       setCreateError(e instanceof ApiError ? e.message : 'مشکلی پیش آمد.')
@@ -73,6 +77,27 @@ export default function Home() {
   const enter = (code: string) => {
     if (!requireNick()) return
     navigate(`/room/${code}`)
+  }
+
+  const enterPrivate = (room: PublicRoom) => {
+    if (!requireNick()) return
+    setPwError(null)
+    setPwRoom(room)
+  }
+
+  const submitPassword = async (password: string) => {
+    if (!pwRoom) return
+    setPwBusy(true)
+    setPwError(null)
+    try {
+      await api.joinRoom(pwRoom.code, nick.trim(), password)
+      navigate(`/room/${pwRoom.code}`)
+    } catch (e) {
+      setPwError(e instanceof ApiError ? e.message : 'مشکلی پیش آمد.')
+      if (e instanceof ApiError && e.code === 'room_not_found') void loadRooms()
+    } finally {
+      setPwBusy(false)
+    }
   }
 
   const enterByCode = (e: React.FormEvent) => {
@@ -147,7 +172,7 @@ export default function Home() {
       <section aria-labelledby="rooms-title">
         <div className="mb-4 flex items-end justify-between gap-3">
           <h2 id="rooms-title" className="text-2xl font-black">
-            اتاق‌های عمومی
+            اتاق‌ها
           </h2>
           <span className="text-sm text-ink/60">فهرست هر چند ثانیه تازه می‌شود</span>
         </div>
@@ -167,7 +192,7 @@ export default function Home() {
 
         {rooms !== null && rooms.length === 0 && (
           <div className="card border-dashed p-8 text-center shadow-none">
-            <p className="text-lg font-black">هنوز هیچ اتاق عمومی‌ای نیست</p>
+            <p className="text-lg font-black">هنوز هیچ اتاقی نیست</p>
             <p className="mt-1 text-ink/70">اولین اتاق را تو بساز و دوستت را صدا بزن.</p>
           </div>
         )}
@@ -175,36 +200,49 @@ export default function Home() {
         {rooms !== null && rooms.length > 0 && (
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {rooms.map((r) => {
-              const full = r.player_count >= 2
+              const full = r.player_count >= r.max_players
               return (
                 <li key={r.code} className="card flex flex-col gap-3 p-4">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <h3 className="truncate text-lg font-black">{r.name}</h3>
-                      <p className="mt-0.5 text-sm text-ink/60">کد: {formatCode(r.code)}</p>
+                      <p className="mt-0.5 flex items-center gap-1.5 text-sm text-ink/60">
+                        {!r.is_public && (
+                          <span className="rounded-md border-2 border-ink bg-saffron-soft px-1.5 text-xs font-black text-ink">
+                            🔒 خصوصی
+                          </span>
+                        )}
+                        کد: {formatCode(r.code)}
+                      </p>
                     </div>
                     <span
                       className={`shrink-0 rounded-full border-2 border-ink px-2.5 py-0.5 text-xs font-black ${
                         full ? 'bg-anar-soft' : 'bg-firuze-soft'
                       }`}
                     >
-                      {full ? (r.status === 'playing' ? 'در حال بازی' : 'پر شده') : 'منتظر بازیکن'}
+                      {full ? 'پر شده' : r.status === 'playing' ? 'در حال بازی' : 'منتظر شروع'}
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-1.5" aria-label={`${toFa(r.player_count)} از ${toFa(2)} بازیکن`}>
-                    {[0, 1].map((i) => (
-                      <span
-                        key={i}
-                        className={`h-3.5 w-3.5 rounded-full border-2 border-ink ${i < r.player_count ? 'bg-saffron' : 'bg-white'}`}
-                      />
-                    ))}
-                    <span className="ms-1 text-sm font-bold">{toFa(r.player_count)} از {toFa(2)} نفر</span>
+                  <div className="flex items-center gap-1.5" aria-label={`${toFa(r.player_count)} از ${toFa(r.max_players)} بازیکن`}>
+                    <span className="flex flex-wrap gap-1" aria-hidden="true">
+                      {Array.from({ length: r.max_players }).map((_, i) => (
+                        <span
+                          key={i}
+                          className={`h-3 w-3 rounded-full border-2 border-ink ${i < r.player_count ? 'bg-saffron' : 'bg-white'}`}
+                        />
+                      ))}
+                    </span>
+                    <span className="ms-1 shrink-0 text-sm font-bold">{toFa(r.player_count)} از {toFa(r.max_players)} نفر</span>
                   </div>
 
                   <div className="mt-auto flex gap-2">
-                    <button className="btn-lapis flex-1" disabled={full} onClick={() => enter(r.code)}>
-                      {full ? 'اتاق پر است' : 'ورود به اتاق'}
+                    <button
+                      className="btn-lapis flex-1"
+                      disabled={full}
+                      onClick={() => (r.is_public ? enter(r.code) : enterPrivate(r))}
+                    >
+                      {full ? 'اتاق پر است' : r.is_public ? 'ورود به اتاق' : 'ورود با رمز'}
                     </button>
                     <button className="btn-plain px-3" onClick={() => void copyInvite(r.code)} title="کپی لینک دعوت" aria-label="کپی لینک دعوت">
                       <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -219,6 +257,26 @@ export default function Home() {
           </ul>
         )}
       </section>
+
+      {pwRoom && (
+        <div
+          className="fixed inset-0 z-40 flex items-end justify-center bg-ink/60 p-4 sm:items-center"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setPwRoom(null)
+          }}
+        >
+          <div role="dialog" aria-modal="true" className="card pop-in w-full max-w-md p-5 sm:p-6">
+            <PasswordForm
+              title="ورود به اتاق خصوصی"
+              description={`برای ورود به «${pwRoom.name}» رمز اتاق را وارد کن.`}
+              error={pwError}
+              busy={pwBusy}
+              onSubmit={(pw) => void submitPassword(pw)}
+              onCancel={() => setPwRoom(null)}
+            />
+          </div>
+        </div>
+      )}
 
       {showCreate && (
         <CreateRoomDialog busy={creating} error={createError} onClose={() => setShowCreate(false)} onCreate={createRoom} />
