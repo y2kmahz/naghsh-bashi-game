@@ -8,15 +8,17 @@ export type ChannelHandlers = {
   onSyncRequest?: (payload: any) => void
 }
 
+// نام کانال از یک کلید تصادفی می‌آید که فقط به اعضای اتاق داده می‌شود.
 // یک کانال زنده برای هر اتاق: انتقال خطوط نقاشی و اعلان تغییر وضعیت
-export function useRoomChannel(code: string, handlers: ChannelHandlers) {
+export function useRoomChannel(channelKey: string | null, handlers: ChannelHandlers) {
   const handlersRef = useRef(handlers)
   handlersRef.current = handlers
   const channelRef = useRef<RealtimeChannel | null>(null)
   const [subscribed, setSubscribed] = useState(false)
 
   useEffect(() => {
-    const channel = supabase.channel(`naqqash-room-${code}`, {
+    if (!channelKey) return
+    const channel = supabase.channel(`naqqash-room-${channelKey}`, {
       config: { broadcast: { self: false, ack: false } },
     })
     channel
@@ -34,7 +36,7 @@ export function useRoomChannel(code: string, handlers: ChannelHandlers) {
       channelRef.current = null
       supabase.removeChannel(channel)
     }
-  }, [code])
+  }, [channelKey])
 
   const send = useCallback((event: 'draw' | 'ping' | 'sync', payload: unknown = {}) => {
     const ch = channelRef.current
