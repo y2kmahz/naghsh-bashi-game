@@ -3,6 +3,8 @@ export type PublicRoom = {
   name: string
   player_count: number
   status: 'waiting' | 'playing'
+  is_public: boolean
+  max_players: number
 }
 
 export type PlayerInfo = {
@@ -11,6 +13,8 @@ export type PlayerInfo = {
   score: number
   is_me: boolean
   is_painter: boolean
+  is_host: boolean
+  has_guessed: boolean
 }
 
 export type GuessItem = {
@@ -24,6 +28,11 @@ export type RoundInfo = {
   number: number
   status: 'choosing' | 'drawing'
   painter_id: string
+  next_painter_id: string | null
+  solved_count: number
+  needed: number
+  me_guessed: boolean
+  my_points: number
   choose_deadline: string | null
   ends_at: string | null
   total_seconds: number
@@ -35,17 +44,24 @@ export type RoundInfo = {
 export type LastResult = {
   word: string
   round: number
-  guesser_id: string | null
-  guesser_nickname: string | null
   painter_id: string
-  points: number
+  painter_nickname: string | null
+  solvers: { nickname: string; points: number }[]
   at: string
 }
 
 export type RoomState = {
   server_now: string
-  room: { code: string; name: string; is_public: boolean; status: 'waiting' | 'playing' }
-  me: { id: string; nickname: string; score: number }
+  room: {
+    code: string
+    name: string
+    is_public: boolean
+    status: 'waiting' | 'playing'
+    channel_key: string
+    max_players: number
+    host_id: string | null
+  }
+  me: { id: string; nickname: string; score: number; is_host: boolean }
   players: PlayerInfo[]
   round: RoundInfo | null
   guesses: GuessItem[]
