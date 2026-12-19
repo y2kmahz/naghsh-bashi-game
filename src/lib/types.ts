@@ -1,5 +1,6 @@
 export type PublicRoom = {
-  code: string
+  id: string
+  code: string | null // برای اتاق خصوصی هرگز فرستاده نمی‌شود
   name: string
   player_count: number
   status: 'waiting' | 'playing'
@@ -22,6 +23,7 @@ export type GuessItem = {
   nickname: string
   content: string | null
   is_correct: boolean
+  points: number
 }
 
 export type RoundInfo = {

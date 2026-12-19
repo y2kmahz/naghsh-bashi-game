@@ -4,10 +4,8 @@ import type { PublicRoom, RoomState } from './types'
 
 const MESSAGES: Record<string, string> = {
   room_not_found: 'این اتاق وجود ندارد یا منقضی شده است. کد را دوباره بررسی کن.',
-  password_required: 'این اتاق خصوصی است؛ رمز را وارد کن.',
-  wrong_password: 'رمز اتاق اشتباه است.',
+  wrong_code: 'کد اتاق اشتباه است. دوباره بررسی کن.',
   too_many_attempts: 'تعداد تلاش‌های اشتباه زیاد بود. یک دقیقه بعد دوباره امتحان کن.',
-  bad_password: 'رمز اتاق خصوصی باید بین ۴ تا ۲۰ نویسه باشد.',
   room_full: 'ظرفیت این اتاق پر است.',
   not_host: 'فقط میزبان اتاق می‌تواند این کار را انجام دهد.',
   need_players: 'برای شروع حداقل دو بازیکن لازم است.',
@@ -53,22 +51,21 @@ async function call<T>(fn: string, args: Record<string, unknown> = {}): Promise<
 export const api = {
   listRooms: () => call<PublicRoom[]>('list_rooms'),
 
-  createRoom: (nickname: string, name: string, isPublic: boolean, password?: string, maxPlayers = 8) =>
+  createRoom: (nickname: string, name: string, isPublic: boolean) =>
     call<{ code: string }>('create_room', {
       p_token: getToken(),
       p_nickname: nickname,
       p_room_name: name,
       p_is_public: isPublic,
-      p_password: isPublic ? null : (password ?? ''),
-      p_max_players: maxPlayers,
     }),
 
-  joinRoom: async (code: string, nickname: string, password?: string) => {
+  // roomId فقط وقتی داده می‌شود که کاربر از فهرست روی یک اتاق خصوصی زده است
+  joinRoom: async (code: string, nickname: string, roomId?: string) => {
     const res = await call<{ ok: boolean; code?: string; error?: string }>('join_room', {
       p_code: code,
       p_token: getToken(),
       p_nickname: nickname,
-      p_password: password ? password : null,
+      p_room_id: roomId ?? null,
     })
     if (!res.ok) {
       const c = res.error ?? 'unknown'

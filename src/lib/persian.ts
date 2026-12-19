@@ -39,3 +39,13 @@ export async function copyText(text: string): Promise<boolean> {
     }
   }
 }
+
+// از هر چیزی که کاربر می‌چسباند (کد، کد با فاصله یا رقم فارسی، یا کل لینک دعوت) کد ۶ رقمی را برمی‌دارد
+export function extractRoomCode(input: string): string | null {
+  const text = fromFaDigits(input)
+  const fromLink = text.match(/\/room\/(\d{6})(?!\d)/)
+  if (fromLink) return fromLink[1]
+  const compact = text.replace(/[\s\-_.،٬]/g, '')
+  const m = compact.match(/(?<!\d)(\d{6})(?!\d)/)
+  return m ? m[1] : null
+}
