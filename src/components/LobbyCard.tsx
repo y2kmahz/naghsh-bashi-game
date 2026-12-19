@@ -27,7 +27,7 @@ export default function LobbyCard({ state, busy, onStart }: Props) {
     <div className="card mx-auto mt-4 max-w-xl p-5 text-center sm:p-8">
       <h1 className="text-2xl font-black">{hasScores ? 'بازی تمام شد' : 'لابی اتاق'}</h1>
       <p className="mt-1 text-ink/70">
-        «{room.name}» · {room.is_public ? 'اتاق عمومی' : 'اتاق خصوصی'} · ظرفیت {toFa(room.max_players)} نفر
+        «{room.name}» · {room.is_public ? 'اتاق عمومی' : 'اتاق خصوصی'} · تا {toFa(room.max_players)} نفر
       </p>
 
       <div className="mx-auto mt-4 w-fit rounded-2xl border-2 border-dashed border-ink bg-tile px-8 py-3">
@@ -44,7 +44,7 @@ export default function LobbyCard({ state, busy, onStart }: Props) {
         </button>
       </div>
       {!room.is_public && (
-        <p className="mt-2 text-sm text-ink/70">رمز اتاق را هم به دوستانت بگو؛ لینک و کد بدون رمز کار نمی‌کنند.</p>
+        <p className="mt-2 text-sm text-ink/70">این اتاق خصوصی است؛ کد یا لینک را فقط برای کسانی بفرست که می‌خواهی وارد شوند.</p>
       )}
 
       <h2 className="mb-2 mt-6 text-start text-lg font-black">
