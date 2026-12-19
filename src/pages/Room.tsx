@@ -9,7 +9,6 @@ import StatusBar from '../components/StatusBar'
 import GuessPanel from '../components/GuessPanel'
 import WordPicker from '../components/WordPicker'
 import ResultBanner from '../components/ResultBanner'
-import PasswordForm from '../components/PasswordForm'
 import LobbyCard from '../components/LobbyCard'
 import { useToast } from '../components/Toast'
 import { useNow } from '../hooks/useNow'
@@ -19,8 +18,7 @@ import { getNickname, setNickname, validNickname } from '../lib/identity'
 import { copyText, formatCode, inviteLink, toFa } from '../lib/persian'
 import type { RoomState } from '../lib/types'
 
-const FATAL_CODES = ['room_not_found', 'room_full', 'nickname_taken', 'bad_nickname']
-const GATE_CODES = ['password_required', 'wrong_password', 'too_many_attempts']
+const FATAL_CODES = ['room_not_found', 'room_full', 'nickname_taken', 'bad_nickname', 'wrong_code', 'too_many_attempts']
 
 export default function Room() {
   const { code = '' } = useParams()
@@ -32,7 +30,6 @@ export default function Room() {
   const [nickInvalid, setNickInvalid] = useState(false)
   const [state, setState] = useState<RoomState | null>(null)
   const [fatal, setFatal] = useState<{ code: string; message: string } | null>(null)
-  const [gate, setGate] = useState<{ code: string; message: string } | null>(null)
   const [connError, setConnError] = useState(false)
   const [picking, setPicking] = useState(false)
   const [starting, setStarting] = useState(false)
@@ -42,7 +39,6 @@ export default function Room() {
   const [color, setColor] = useState(PALETTE[0])
   const [width, setWidth] = useState(8)
 
-  const pwRef = useRef<string | undefined>(undefined)
   const nickRef = useRef(nick)
   nickRef.current = nick
   const offsetRef = useRef(0)
@@ -59,7 +55,7 @@ export default function Room() {
         s = await api.getRoomState(code)
       } catch (e) {
         if (e instanceof ApiError && e.code === 'not_member') {
-          await api.joinRoom(code, nickRef.current.trim(), pwRef.current)
+          await api.joinRoom(code, nickRef.current.trim())
           s = await api.getRoomState(code)
         } else {
           throw e
@@ -70,11 +66,7 @@ export default function Room() {
       setFatal(null)
       setConnError(false)
     } catch (e) {
-      if (e instanceof ApiError && GATE_CODES.includes(e.code)) {
-        pwRef.current = undefined
-        setGate({ code: e.code, message: e.message })
-        setConnError(false)
-      } else if (e instanceof ApiError && FATAL_CODES.includes(e.code)) {
+      if (e instanceof ApiError && FATAL_CODES.includes(e.code)) {
         setFatal({ code: e.code, message: e.message })
       } else {
         setConnError(true)
@@ -91,11 +83,11 @@ export default function Room() {
   })
 
   useEffect(() => {
-    if (!nickReady || fatal || gate) return
+    if (!nickReady || fatal) return
     void refresh()
     const id = window.setInterval(refresh, 2000)
     return () => window.clearInterval(id)
-  }, [nickReady, fatal, gate, refresh])
+  }, [nickReady, fatal, refresh])
 
   const serverNow = now + offsetRef.current
   const round = state?.round ?? null
@@ -233,25 +225,6 @@ export default function Room() {
     )
   }
 
-  if (gate) {
-    return (
-      <Shell>
-        <div className="card mx-auto mt-10 max-w-md p-6">
-          <PasswordForm
-            title="این اتاق خصوصی است"
-            description="برای ورود، رمزی را که سازنده‌ی اتاق به تو داده وارد کن."
-            error={gate.code === 'password_required' ? null : gate.message}
-            onSubmit={(pw) => {
-              pwRef.current = pw
-              setGate(null)
-            }}
-            onCancel={() => navigate('/')}
-          />
-        </div>
-      </Shell>
-    )
-  }
-
   if (!state) {
     return (
       <Shell>
@@ -347,7 +320,7 @@ export default function Room() {
                   <p className="text-xl font-black">{painterNick} دارد کلمه‌ی نقاشی را انتخاب می‌کند…</p>
                 </div>
               )}
-              {state.last_result && serverNow - Date.parse(state.last_result.at) < 6000 && (
+              {state.last_result && serverNow - Date.parse(state.last_result.at) < 8000 && (
                 <ResultBanner result={state.last_result} myName={me.nickname} />
               )}
             </DrawingBoard>
@@ -368,6 +341,7 @@ export default function Room() {
 
           <GuessPanel
             guesses={state.guesses}
+            lastResult={state.last_result}
             canGuess={!isPainter && round.status === 'drawing' && !round.me_guessed}
             solved={round.me_guessed}
             isPainter={isPainter}

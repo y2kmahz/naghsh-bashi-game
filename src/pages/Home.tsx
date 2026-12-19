@@ -4,11 +4,11 @@ import Logo from '../components/Logo'
 import HeroCanvas from '../components/HeroCanvas'
 import NicknameField from '../components/NicknameField'
 import CreateRoomDialog from '../components/CreateRoomDialog'
-import PasswordForm from '../components/PasswordForm'
+import RoomCodeForm from '../components/RoomCodeForm'
 import { useToast } from '../components/Toast'
 import { api, ApiError } from '../lib/api'
 import { getNickname, setNickname, validNickname } from '../lib/identity'
-import { copyText, formatCode, fromFaDigits, inviteLink, toFa } from '../lib/persian'
+import { copyText, extractRoomCode, formatCode, inviteLink, toFa } from '../lib/persian'
 import type { PublicRoom } from '../lib/types'
 
 export default function Home() {
@@ -21,9 +21,10 @@ export default function Home() {
   const [showCreate, setShowCreate] = useState(false)
   const [creating, setCreating] = useState(false)
   const [createError, setCreateError] = useState<string | null>(null)
-  const [pwRoom, setPwRoom] = useState<PublicRoom | null>(null)
-  const [pwBusy, setPwBusy] = useState(false)
-  const [pwError, setPwError] = useState<string | null>(null)
+  const [privRoom, setPrivRoom] = useState<PublicRoom | null>(null)
+  const [privBusy, setPrivBusy] = useState(false)
+  const [privError, setPrivError] = useState<string | null>(null)
+  const [codeBusy, setCodeBusy] = useState(false)
   const [codeInput, setCodeInput] = useState('')
   const [codeError, setCodeError] = useState<string | null>(null)
 
@@ -61,11 +62,11 @@ export default function Home() {
     setShowCreate(true)
   }
 
-  const createRoom = async (name: string, isPublic: boolean, password: string, maxPlayers: number) => {
+  const createRoom = async (name: string, isPublic: boolean) => {
     setCreating(true)
     setCreateError(null)
     try {
-      const { code } = await api.createRoom(nick.trim(), name, isPublic, password, maxPlayers)
+      const { code } = await api.createRoom(nick.trim(), name, isPublic)
       navigate(`/room/${code}`)
     } catch (e) {
       setCreateError(e instanceof ApiError ? e.message : 'مشکلی پیش آمد.')
@@ -81,34 +82,50 @@ export default function Home() {
 
   const enterPrivate = (room: PublicRoom) => {
     if (!requireNick()) return
-    setPwError(null)
-    setPwRoom(room)
+    setPrivError(null)
+    setPrivRoom(room)
   }
 
-  const submitPassword = async (password: string) => {
-    if (!pwRoom) return
-    setPwBusy(true)
-    setPwError(null)
-    try {
-      await api.joinRoom(pwRoom.code, nick.trim(), password)
-      navigate(`/room/${pwRoom.code}`)
-    } catch (e) {
-      setPwError(e instanceof ApiError ? e.message : 'مشکلی پیش آمد.')
-      if (e instanceof ApiError && e.code === 'room_not_found') void loadRooms()
-    } finally {
-      setPwBusy(false)
-    }
-  }
-
-  const enterByCode = (e: React.FormEvent) => {
-    e.preventDefault()
-    const code = fromFaDigits(codeInput).replace(/\D/g, '')
-    if (code.length !== 6) {
-      setCodeError('کد اتاق ۶ رقمی است.')
+  // ورود به اتاق خصوصی از فهرست: کد واردشده باید دقیقاً کدِ همین اتاق باشد
+  const submitPrivateCode = async (input: string) => {
+    if (!privRoom) return
+    const code = extractRoomCode(input)
+    if (!code) {
+      setPrivError('کد اتاق ۶ رقمی است. دوباره بررسی کن.')
       return
     }
+    setPrivBusy(true)
+    setPrivError(null)
+    try {
+      const res = await api.joinRoom(code, nick.trim(), privRoom.id)
+      navigate(`/room/${res.code}`)
+    } catch (e) {
+      setPrivError(e instanceof ApiError ? e.message : 'مشکلی پیش آمد.')
+      if (e instanceof ApiError && e.code === 'room_not_found') void loadRooms()
+    } finally {
+      setPrivBusy(false)
+    }
+  }
+
+  // ورود با کد (یا لینک دعوت): خطا همین‌جا و با پیام دقیق نشان داده می‌شود
+  const enterByCode = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!requireNick()) return
+    const code = extractRoomCode(codeInput)
+    if (!code) {
+      setCodeError('کد اتاق ۶ رقمی است. کد یا لینک دعوت را وارد کن.')
+      return
+    }
+    setCodeBusy(true)
     setCodeError(null)
-    enter(code)
+    try {
+      const res = await api.joinRoom(code, nick.trim())
+      navigate(`/room/${res.code}`)
+    } catch (err) {
+      setCodeError(err instanceof ApiError ? err.message : 'مشکلی پیش آمد.')
+    } finally {
+      setCodeBusy(false)
+    }
   }
 
   const copyInvite = async (code: string) => {
@@ -146,19 +163,18 @@ export default function Home() {
             <form onSubmit={enterByCode} className="flex flex-col gap-1.5">
               <div className="flex gap-2">
                 <input
-                  className="field w-40 text-center tracking-widest"
+                  className="field w-44 text-center tracking-widest"
                   inputMode="numeric"
                   aria-label="کد اتاق"
-                  placeholder="کد اتاق"
-                  maxLength={9}
+                  placeholder="کد اتاق یا لینک"
                   value={codeInput}
                   onChange={(e) => {
                     setCodeInput(e.target.value)
                     setCodeError(null)
                   }}
                 />
-                <button type="submit" className="btn-lapis">
-                  ورود با کد
+                <button type="submit" className="btn-lapis" disabled={codeBusy}>
+                  {codeBusy ? 'در حال ورود…' : 'ورود با کد'}
                 </button>
               </div>
               {codeError && <p className="text-sm font-bold text-anar">{codeError}</p>}
@@ -202,7 +218,7 @@ export default function Home() {
             {rooms.map((r) => {
               const full = r.player_count >= r.max_players
               return (
-                <li key={r.code} className="card flex flex-col gap-3 p-4">
+                <li key={r.id} className="card flex flex-col gap-3 p-4">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <h3 className="truncate text-lg font-black">{r.name}</h3>
@@ -212,7 +228,7 @@ export default function Home() {
                             🔒 خصوصی
                           </span>
                         )}
-                        کد: {formatCode(r.code)}
+                        {r.code ? `کد: ${formatCode(r.code)}` : 'ورود فقط با کد اتاق'}
                       </p>
                     </div>
                     <span
@@ -240,16 +256,18 @@ export default function Home() {
                     <button
                       className="btn-lapis flex-1"
                       disabled={full}
-                      onClick={() => (r.is_public ? enter(r.code) : enterPrivate(r))}
+                      onClick={() => (r.code ? enter(r.code) : enterPrivate(r))}
                     >
-                      {full ? 'اتاق پر است' : r.is_public ? 'ورود به اتاق' : 'ورود با رمز'}
+                      {full ? 'اتاق پر است' : r.code ? 'ورود به اتاق' : 'ورود با کد اتاق'}
                     </button>
-                    <button className="btn-plain px-3" onClick={() => void copyInvite(r.code)} title="کپی لینک دعوت" aria-label="کپی لینک دعوت">
+                    {r.code && (
+                      <button className="btn-plain px-3" onClick={() => void copyInvite(r.code as string)} title="کپی لینک دعوت" aria-label="کپی لینک دعوت">
                       <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                         <rect x="9" y="9" width="12" height="12" rx="2.5" />
                         <path d="M5 15V6a2 2 0 0 1 2-2h9" />
                       </svg>
                     </button>
+                    )}
                   </div>
                 </li>
               )
@@ -258,21 +276,21 @@ export default function Home() {
         )}
       </section>
 
-      {pwRoom && (
+      {privRoom && (
         <div
           className="fixed inset-0 z-40 flex items-end justify-center bg-ink/60 p-4 sm:items-center"
           onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setPwRoom(null)
+            if (e.target === e.currentTarget) setPrivRoom(null)
           }}
         >
           <div role="dialog" aria-modal="true" className="card pop-in w-full max-w-md p-5 sm:p-6">
-            <PasswordForm
+            <RoomCodeForm
               title="ورود به اتاق خصوصی"
-              description={`برای ورود به «${pwRoom.name}» رمز اتاق را وارد کن.`}
-              error={pwError}
-              busy={pwBusy}
-              onSubmit={(pw) => void submitPassword(pw)}
-              onCancel={() => setPwRoom(null)}
+              description={`برای ورود به «${privRoom.name}» کد اتاق را وارد کن. سازنده‌ی اتاق کد را به دوستانش می‌دهد.`}
+              error={privError}
+              busy={privBusy}
+              onSubmit={(v) => void submitPrivateCode(v)}
+              onCancel={() => setPrivRoom(null)}
             />
           </div>
         </div>
