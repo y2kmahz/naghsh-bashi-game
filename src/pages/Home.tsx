@@ -185,6 +185,27 @@ export default function Home() {
         <HeroCanvas />
       </section>
 
+      <section aria-labelledby="how-title" className="mb-12">
+        <h2 id="how-title" className="mb-4 text-2xl font-black">
+          چطور بازی کنیم؟
+        </h2>
+        <ol className="grid gap-4 sm:grid-cols-3">
+          {[
+            ['۱', 'اتاق بساز و دعوت کن', 'لینک یا کد ۶ رقمی اتاق را برای دوستانت بفرست. تا ۸ نفر می‌توانند بیایند.', 'bg-saffron'],
+            ['۲', 'نوبتی بکش و حدس بزن', 'هر نفر یک کلمه را ۹۰ ثانیه نقاشی می‌کشد و بقیه حدس می‌زنند. هر چه زودتر حدس بزنی، امتیاز بیشتر.', 'bg-firuze'],
+            ['۳', 'راهنما و برنده', 'حرف‌های کلمه کم‌کم آشکار می‌شود. در پایان، جدول امتیازها و برنده‌ی بازی نشان داده می‌شود.', 'bg-anar-soft'],
+          ].map(([n, t, d, c]) => (
+            <li key={n} className="card flex gap-3 p-4">
+              <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-ink text-xl font-black ${c}`}>{n}</span>
+              <div>
+                <h3 className="font-black">{t}</h3>
+                <p className="mt-1 text-sm leading-7 text-ink/75">{d}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+      </section>
+
       <section aria-labelledby="rooms-title">
         <div className="mb-4 flex items-end justify-between gap-3">
           <h2 id="rooms-title" className="text-2xl font-black">

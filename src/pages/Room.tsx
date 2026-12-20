@@ -13,12 +13,13 @@ import LobbyCard from '../components/LobbyCard'
 import { useToast } from '../components/Toast'
 import { useNow } from '../hooks/useNow'
 import { useRoomChannel } from '../hooks/useRoomChannel'
-import { api, ApiError } from '../lib/api'
+import { api, ApiError, sendAway } from '../lib/api'
+import { isSoundOn, play, setSoundOn } from '../lib/sound'
 import { getNickname, setNickname, validNickname } from '../lib/identity'
 import { copyText, formatCode, inviteLink, toFa } from '../lib/persian'
 import type { RoomState } from '../lib/types'
 
-const FATAL_CODES = ['room_not_found', 'room_full', 'nickname_taken', 'bad_nickname', 'wrong_code', 'too_many_attempts']
+const FATAL_CODES = ['room_not_found', 'room_full', 'nickname_taken', 'bad_nickname', 'wrong_code', 'too_many_attempts', 'kicked']
 
 export default function Room() {
   const { code = '' } = useParams()
@@ -34,6 +35,7 @@ export default function Room() {
   const [picking, setPicking] = useState(false)
   const [starting, setStarting] = useState(false)
   const [confirmEnd, setConfirmEnd] = useState(false)
+  const [soundOn, setSoundState] = useState(isSoundOn())
 
   const [tool, setTool] = useState<Tool>('pen')
   const [color, setColor] = useState(PALETTE[0])
@@ -44,6 +46,9 @@ export default function Room() {
   const offsetRef = useRef(0)
   const inflight = useRef(false)
   const boardRef = useRef<BoardHandle>(null)
+  const seenGuessId = useRef<number | null>(null)
+  const prevRoundKey = useRef('')
+  const prevGameOver = useRef<boolean | null>(null)
   const now = useNow(250)
 
   const refresh = useCallback(async () => {
@@ -85,9 +90,31 @@ export default function Room() {
   useEffect(() => {
     if (!nickReady || fatal) return
     void refresh()
-    const id = window.setInterval(refresh, 2000)
+    let tick = 0
+    const id = window.setInterval(() => {
+      tick += 1
+      // تب پس‌زمینه کمتر پرس‌وجو می‌کند (هر ۶ ثانیه)
+      if (document.hidden && tick % 3 !== 0) return
+      void refresh()
+    }, 2000)
     return () => window.clearInterval(id)
   }, [nickReady, fatal, refresh])
+
+  // بستن تب: به سرور خبر می‌دهیم؛ برگشتن (رفرش یا برگشت از حافظه‌ی مرورگر) آن را لغو می‌کند
+  useEffect(() => {
+    if (!nickReady) return
+    const onHide = () => sendAway(code)
+    const onShow = (e: PageTransitionEvent) => {
+      if (e.persisted) void refresh()
+    }
+    window.addEventListener('pagehide', onHide)
+    window.addEventListener('pageshow', onShow)
+    return () => {
+      onHide() // رفتن به صفحه‌ی دیگر سایت (مثلاً لوگو) هم مثل بستن تب است
+      window.removeEventListener('pagehide', onHide)
+      window.removeEventListener('pageshow', onShow)
+    }
+  }, [nickReady, code, refresh])
 
   const serverNow = now + offsetRef.current
   const round = state?.round ?? null
@@ -108,6 +135,43 @@ export default function Room() {
     () => state?.players.find((p) => p.id === round?.painter_id)?.nickname ?? '',
     [state, round],
   )
+
+  // صدا: نوبت نقاشی تو، حدس درست دیگران، پایان بازی
+  useEffect(() => {
+    if (!state) return
+    const ids = state.guesses.filter((g) => g.is_correct).map((g) => g.id)
+    const maxId = ids.length ? Math.max(...ids) : 0
+    if (seenGuessId.current !== null && maxId > seenGuessId.current) play('correct')
+    seenGuessId.current = Math.max(maxId, seenGuessId.current ?? 0)
+  }, [state])
+
+  useEffect(() => {
+    if (roundKey && roundKey !== prevRoundKey.current && isPainter && round?.status === 'choosing') play('turn')
+    prevRoundKey.current = roundKey
+  }, [roundKey, isPainter, round?.status])
+
+  const gameOver = state?.room.game_over ?? null
+  useEffect(() => {
+    if (prevGameOver.current === false && gameOver === true) play('end')
+    prevGameOver.current = gameOver
+  }, [gameOver])
+
+  const toggleSound = () => {
+    const next = !soundOn
+    setSoundOn(next)
+    setSoundState(next)
+    if (next) play('correct')
+  }
+
+  const kick = async (playerId: string) => {
+    try {
+      await api.kickPlayer(code, playerId)
+      send('ping')
+    } catch (e) {
+      toast.show(e instanceof ApiError ? e.message : 'اخراج انجام نشد')
+    }
+    await refresh()
+  }
 
   const leave = async () => {
     try {
@@ -144,10 +208,10 @@ export default function Room() {
     }
   }
 
-  const startGame = async () => {
+  const startGame = async (cycles: number) => {
     setStarting(true)
     try {
-      await api.startGame(code)
+      await api.startGame(code, cycles)
       send('ping')
     } catch (e) {
       toast.show(e instanceof ApiError ? e.message : 'شروع بازی انجام نشد')
@@ -246,6 +310,15 @@ export default function Room() {
             <div className="max-w-[10rem] truncate text-sm font-black">{room.name}</div>
             <div className="text-xs font-bold text-ink/60">کد: {formatCode(room.code)}</div>
           </div>
+          <button
+            className="btn-plain px-3 py-2 text-sm"
+            onClick={toggleSound}
+            aria-pressed={soundOn}
+            aria-label={soundOn ? 'خاموش کردن صدا' : 'روشن کردن صدا'}
+            title={soundOn ? 'صدا روشن است' : 'صدا خاموش است'}
+          >
+            {soundOn ? '🔊' : '🔇'}
+          </button>
           <button className="btn-plain px-3 py-2 text-sm" onClick={() => void copyInvite()}>
             کپی لینک دعوت
           </button>
@@ -267,14 +340,19 @@ export default function Room() {
       )}
 
       {!inGame ? (
-        <LobbyCard state={state} busy={starting} onStart={() => void startGame()} />
+        <LobbyCard state={state} busy={starting} onStart={(c) => void startGame(c)} onKick={(id) => void kick(id)} />
       ) : (
         <div className="grid gap-3 lg:grid-cols-[16rem_minmax(0,1fr)_20rem] lg:items-start">
-          <Scoreboard players={state.players} nextPainterId={round.next_painter_id} />
+          <Scoreboard
+            players={state.players}
+            nextPainterId={round.next_painter_id}
+            onKick={me.is_host ? (id) => void kick(id) : undefined}
+          />
 
           <div className="flex min-w-0 flex-col gap-3">
             <StatusBar
               roundNumber={round.number}
+              totalRounds={round.total_rounds}
               secondsLeft={secondsLeft}
               totalSeconds={round.total_seconds}
               headline={
@@ -296,7 +374,8 @@ export default function Room() {
                     : `حدس بزن چه می‌کشد · ${toFa(round.solved_count)} از ${toFa(round.needed)} نفر حدس زده‌اند`
               }
               word={round.status === 'drawing' ? round.word : undefined}
-              hintLength={!round.word && round.status === 'drawing' ? round.word_length : null}
+              hint={!round.word && round.status === 'drawing' ? round.hint : null}
+              category={round.status === 'drawing' ? round.category : null}
             />
 
             <DrawingBoard
