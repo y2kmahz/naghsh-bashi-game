@@ -5,6 +5,7 @@ import HeroCanvas from '../components/HeroCanvas'
 import NicknameField from '../components/NicknameField'
 import CreateRoomDialog from '../components/CreateRoomDialog'
 import RoomCodeForm from '../components/RoomCodeForm'
+import SupportLink from '../components/SupportLink'
 import { useToast } from '../components/Toast'
 import { api, ApiError } from '../lib/api'
 import { getNickname, setNickname, validNickname } from '../lib/identity'
@@ -295,6 +296,10 @@ export default function Home() {
             })}
           </ul>
         )}
+      </section>
+
+      <section className="mt-12" aria-label="حمایت از نقاش‌باشی">
+        <SupportLink />
       </section>
 
       {privRoom && (

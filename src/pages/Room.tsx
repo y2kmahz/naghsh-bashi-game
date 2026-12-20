@@ -208,10 +208,10 @@ export default function Room() {
     }
   }
 
-  const startGame = async (cycles: number) => {
+  const startGame = async (cycles: number, categories: string[]) => {
     setStarting(true)
     try {
-      await api.startGame(code, cycles)
+      await api.startGame(code, cycles, categories)
       send('ping')
     } catch (e) {
       toast.show(e instanceof ApiError ? e.message : 'شروع بازی انجام نشد')
@@ -340,7 +340,7 @@ export default function Room() {
       )}
 
       {!inGame ? (
-        <LobbyCard state={state} busy={starting} onStart={(c) => void startGame(c)} onKick={(id) => void kick(id)} />
+        <LobbyCard state={state} busy={starting} onStart={(c, cats) => void startGame(c, cats)} onKick={(id) => void kick(id)} />
       ) : (
         <div className="grid gap-3 lg:grid-cols-[16rem_minmax(0,1fr)_20rem] lg:items-start">
           <Scoreboard
