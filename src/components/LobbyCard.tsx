@@ -1,13 +1,15 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { api } from '../lib/api'
 import { copyText, formatCode, inviteLink, toFa } from '../lib/persian'
-import type { RoomState } from '../lib/types'
+import type { RoomState, WordCategory } from '../lib/types'
+import SupportLink from './SupportLink'
 import KickButton from './KickButton'
 import { useToast } from './Toast'
 
 type Props = {
   state: RoomState
   busy: boolean
-  onStart: (cycles: number) => void
+  onStart: (cycles: number, categories: string[]) => void
   onKick: (playerId: string) => void
 }
 
@@ -18,6 +20,25 @@ export default function LobbyCard({ state, busy, onStart, onKick }: Props) {
   const { room, me, players } = state
   const [copied, setCopied] = useState(false)
   const [cycles, setCycles] = useState(2)
+  const [allCats, setAllCats] = useState<WordCategory[]>([])
+  const [picked, setPicked] = useState<string[] | null>(null) // null = همه
+  const isHost = me.is_host
+  useEffect(() => {
+    if (!isHost) return
+    let alive = true
+    api.listCategories().then((c) => alive && setAllCats(c)).catch(() => {})
+    return () => {
+      alive = false
+    }
+  }, [isHost])
+  const selected = picked ?? allCats.map((c) => c.name)
+  const toggleCat = (name: string) => {
+    const cur = picked ?? allCats.map((c) => c.name)
+    const next = cur.includes(name) ? cur.filter((n) => n !== name) : [...cur, name]
+    if (next.length === 0) return // حداقل یک دسته
+    setPicked(next.length === allCats.length ? null : next)
+  }
+  const chosenWords = allCats.filter((c) => selected.includes(c.name)).reduce((s, c) => s + c.count, 0)
   const enough = players.length >= 2
   const over = room.game_over
   const host = players.find((p) => p.is_host)
@@ -50,6 +71,11 @@ export default function LobbyCard({ state, busy, onStart, onKick }: Props) {
       )}
       {over && state.last_result && (
         <p className="mt-1 text-sm font-bold text-ink/70">کلمه‌ی آخر «{state.last_result.word}» بود.</p>
+      )}
+      {!isHost && !over && (
+        <p className="mt-1 text-sm text-ink/70">
+          دسته‌ی کلمه‌ها: {room.categories.length ? 'به انتخاب میزبان' : 'همه'}
+        </p>
       )}
       <p className="mt-1 text-ink/70">
         «{room.name}» · {room.is_public ? 'اتاق عمومی' : 'اتاق خصوصی'} · تا {toFa(room.max_players)} نفر
@@ -125,7 +151,46 @@ export default function LobbyCard({ state, busy, onStart, onKick }: Props) {
               )}
             </fieldset>
 
-            <button className="btn-primary w-full py-4 text-xl sm:w-auto sm:px-12" disabled={!enough || busy} onClick={() => onStart(cycles)}>
+            {allCats.length > 0 && (
+              <fieldset className="mb-4">
+                <legend className="mb-1.5 flex w-full items-center justify-between text-sm font-bold">
+                  <span>دسته‌ی کلمه‌ها</span>
+                  <button
+                    type="button"
+                    className="text-xs font-bold text-lapis underline underline-offset-4"
+                    onClick={() => setPicked(null)}
+                  >
+                    انتخاب همه
+                  </button>
+                </legend>
+                <div className="flex flex-wrap justify-center gap-2">
+                  {allCats.map((c) => {
+                    const on = selected.includes(c.name)
+                    return (
+                      <button
+                        key={c.name}
+                        type="button"
+                        aria-pressed={on}
+                        onClick={() => toggleCat(c.name)}
+                        className={`rounded-full border-2 border-ink px-3 py-1 text-sm font-black transition ${
+                          on ? 'bg-firuze text-ink shadow-chunk-sm' : 'bg-white text-ink/60 hover:bg-firuze-soft'
+                        }`}
+                      >
+                        {on ? '✓ ' : ''}
+                        {c.name}
+                      </button>
+                    )
+                  })}
+                </div>
+                <p className="mt-1.5 text-xs text-ink/60">{toFa(chosenWords)} کلمه در دسته‌های انتخابی</p>
+              </fieldset>
+            )}
+
+            <button
+              className="btn-primary w-full py-4 text-xl sm:w-auto sm:px-12"
+              disabled={!enough || busy}
+              onClick={() => onStart(cycles, picked ?? [])}
+            >
               {busy ? 'در حال شروع…' : over ? 'شروع بازی تازه' : 'شروع بازی'}
             </button>
             {!enough && <p className="mt-2 text-sm font-bold text-ink/70">برای شروع حداقل ۲ بازیکن لازم است. دوستت را دعوت کن.</p>}
@@ -137,6 +202,11 @@ export default function LobbyCard({ state, busy, onStart, onKick }: Props) {
           </p>
         )}
       </div>
+      {over && (
+        <div className="mt-6 text-start">
+          <SupportLink />
+        </div>
+      )}
     </div>
   )
 }
