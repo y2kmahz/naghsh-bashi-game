@@ -1,6 +1,6 @@
 import { supabase, supabaseKey, supabaseUrl } from './supabase'
 import { getToken } from './identity'
-import type { PublicRoom, RoomState } from './types'
+import type { PublicRoom, RoomState, WordCategory } from './types'
 
 const MESSAGES: Record<string, string> = {
   room_not_found: 'این اتاق وجود ندارد یا منقضی شده است. کد را دوباره بررسی کن.',
@@ -81,8 +81,15 @@ export const api = {
   chooseWord: (code: string, word: string) =>
     call<{ ok: boolean }>('choose_word', { p_code: code, p_token: getToken(), p_word: word }),
 
-  startGame: (code: string, cycles = 2) =>
-    call<{ ok: boolean }>('start_game', { p_code: code, p_token: getToken(), p_cycles: cycles }),
+  startGame: (code: string, cycles = 2, categories: string[] = []) =>
+    call<{ ok: boolean }>('start_game', {
+      p_code: code,
+      p_token: getToken(),
+      p_cycles: cycles,
+      p_categories: categories,
+    }),
+
+  listCategories: () => call<WordCategory[]>('list_categories'),
 
   kickPlayer: (code: string, playerId: string) =>
     call<{ ok: boolean }>('kick_player', { p_code: code, p_token: getToken(), p_player_id: playerId }),

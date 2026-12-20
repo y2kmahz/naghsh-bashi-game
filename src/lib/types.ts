@@ -69,6 +69,7 @@ export type RoomState = {
     host_id: string | null
     game_over: boolean
     rounds_total: number
+    categories: string[]
   }
   me: { id: string; nickname: string; score: number; is_host: boolean }
   players: PlayerInfo[]
@@ -83,3 +84,5 @@ export type StrokeData = {
   width: number
   pts: number[][]
 }
+
+export type WordCategory = { name: string; count: number }
