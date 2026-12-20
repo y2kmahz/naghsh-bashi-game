@@ -82,6 +82,7 @@ alter table public.players add column if not exists away_since timestamptz;     
 alter table public.words   add column if not exists category text;
 alter table public.rounds  add column if not exists category text;
 alter table public.rooms   add column if not exists used_words text[] not null default '{}';  -- جلوگیری از تکرار کلمه
+alter table public.rooms   add column if not exists categories text[] not null default '{}';  -- دسته‌های انتخاب‌شده توسط میزبان (خالی = همه)
 alter table public.rooms   add column if not exists rounds_total int not null default 0;
 alter table public.rooms   add column if not exists game_over boolean not null default false;
 

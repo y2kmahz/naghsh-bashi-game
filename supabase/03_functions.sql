@@ -18,6 +18,7 @@ drop function if exists public.create_room(text, text, text, boolean, text, int)
 drop function if exists public.join_room(text, text, text);
 drop function if exists public.join_room(text, text, text, text);
 drop function if exists public.start_game(text, text);
+drop function if exists public.start_game(text, text, int);
 
 -- ---------------------------------------------------------------------
 -- توابع کمکی خصوصی (از بیرون قابل‌فراخوانی نیستند)
@@ -177,17 +178,28 @@ declare
   v_num   int;
   v_words text[];
   v_used  text[];
+  v_cats  text[];
 begin
   delete from rounds where room_id = p_room_id;
 
-  select used_words into v_used from rooms where id = p_room_id;
+  select used_words, categories into v_used, v_cats from rooms where id = p_room_id;
 
-  -- ۱۰ کلمه‌ی تصادفی که در این بازی هنوز استفاده نشده‌اند
+  -- ۱۰ کلمه‌ی تصادفی از دسته‌های انتخابی میزبان که در این بازی هنوز استفاده نشده‌اند
   select array_agg(w.word) into v_words
-    from (select word from words where not (word = any (coalesce(v_used, '{}'))) order by random() limit 10) w;
+    from (select word from words
+           where (cardinality(coalesce(v_cats, '{}')) = 0 or category = any (v_cats))
+             and not (word = any (coalesce(v_used, '{}')))
+           order by random() limit 10) w;
 
   if coalesce(array_length(v_words, 1), 0) < 10 then
     update rooms set used_words = '{}' where id = p_room_id;
+    select array_agg(w.word) into v_words
+      from (select word from words
+             where (cardinality(coalesce(v_cats, '{}')) = 0 or category = any (v_cats))
+             order by random() limit 10) w;
+  end if;
+
+  if v_words is null then
     select array_agg(w.word) into v_words from (select word from words order by random() limit 10) w;
   end if;
 
@@ -560,7 +572,13 @@ end;
 $$;
 
 -- شروع بازی (فقط میزبان، حداقل دو نفر). p_cycles = هر نفر چند بار نقاش شود (۱ تا ۳).
-create or replace function public.start_game(p_code text, p_token text, p_cycles int default 2)
+-- p_categories = دسته‌های کلمه (خالی یا null = همه‌ی دسته‌ها).
+create or replace function public.start_game(
+  p_code text,
+  p_token text,
+  p_cycles int default 2,
+  p_categories text[] default null
+)
 returns jsonb
 language plpgsql
 security definer
@@ -571,6 +589,7 @@ declare
   v_me     players;
   v_cycles int := case when coalesce(p_cycles, 2) between 1 and 3 then p_cycles else 2 end;
   v_count  int;
+  v_cats   text[];
 begin
   select * into v_room from rooms where code = btrim(coalesce(p_code, '')) for update;
   if not found then raise exception 'room_not_found'; end if;
@@ -586,15 +605,32 @@ begin
   select count(*) into v_count from players where room_id = v_room.id;
   if v_count < 2 then raise exception 'need_players'; end if;
 
+  -- فقط دسته‌هایی که واقعاً وجود دارند پذیرفته می‌شوند
+  select coalesce(array_agg(distinct c), '{}') into v_cats
+    from unnest(coalesce(p_categories, '{}')) c
+   where exists (select 1 from words w where w.category = c);
+
   update players set score = 0 where room_id = v_room.id;
   update rooms
      set round_number = 0, turn_seq = 0, last_result = null, used_words = '{}',
-         rounds_total = v_count * v_cycles, game_over = false
+         rounds_total = v_count * v_cycles, game_over = false, categories = v_cats
    where id = v_room.id;
   perform private.start_next(v_room.id);
 
   return jsonb_build_object('ok', true);
 end;
+$$;
+
+-- فهرست دسته‌های کلمه و تعداد کلمه‌ی هر دسته (برای انتخاب دسته توسط میزبان)
+create or replace function public.list_categories()
+returns jsonb
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select coalesce(jsonb_agg(jsonb_build_object('name', category, 'count', n) order by n desc, category), '[]'::jsonb)
+    from (select category, count(*)::int as n from words where category is not null group by category) t;
 $$;
 
 -- پایان بازی و رفتن به صفحه‌ی نتیجه (فقط میزبان)
@@ -790,6 +826,7 @@ begin
       'is_public', v_room.is_public, 'status', v_room.status,
       'max_players', v_room.max_players, 'host_id', v_host,
       'game_over', v_room.game_over, 'rounds_total', v_room.rounds_total,
+      'categories', to_jsonb(v_room.categories),
       'channel_key', v_room.channel_key),
     'me', jsonb_build_object('id', v_me.id, 'nickname', v_me.nickname, 'score', v_me.score,
                              'is_host', v_me.id = v_host),
@@ -932,7 +969,8 @@ $$;
 revoke all on function public.list_rooms()                                       from public, anon, authenticated;
 revoke all on function public.create_room(text, text, text, boolean, int)        from public, anon, authenticated;
 revoke all on function public.join_room(text, text, text, uuid)                  from public, anon, authenticated;
-revoke all on function public.start_game(text, text, int)                        from public, anon, authenticated;
+revoke all on function public.start_game(text, text, int, text[])                from public, anon, authenticated;
+revoke all on function public.list_categories()                                  from public, anon, authenticated;
 revoke all on function public.end_game(text, text)                               from public, anon, authenticated;
 revoke all on function public.kick_player(text, text, uuid)                      from public, anon, authenticated;
 revoke all on function public.mark_away(text, text)                              from public, anon, authenticated;
@@ -944,7 +982,8 @@ revoke all on function public.leave_room(text, text)                            
 grant execute on function public.list_rooms()                                    to anon, authenticated;
 grant execute on function public.create_room(text, text, text, boolean, int)     to anon, authenticated;
 grant execute on function public.join_room(text, text, text, uuid)               to anon, authenticated;
-grant execute on function public.start_game(text, text, int)                     to anon, authenticated;
+grant execute on function public.start_game(text, text, int, text[])             to anon, authenticated;
+grant execute on function public.list_categories()                               to anon, authenticated;
 grant execute on function public.end_game(text, text)                            to anon, authenticated;
 grant execute on function public.kick_player(text, text, uuid)                   to anon, authenticated;
 grant execute on function public.mark_away(text, text)                           to anon, authenticated;
