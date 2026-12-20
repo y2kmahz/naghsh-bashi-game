@@ -1,9 +1,10 @@
-import { supabase } from './supabase'
+import { supabase, supabaseKey, supabaseUrl } from './supabase'
 import { getToken } from './identity'
 import type { PublicRoom, RoomState } from './types'
 
 const MESSAGES: Record<string, string> = {
   room_not_found: 'این اتاق وجود ندارد یا منقضی شده است. کد را دوباره بررسی کن.',
+  kicked: 'میزبان تو را از این اتاق بیرون کرد.',
   wrong_code: 'کد اتاق اشتباه است. دوباره بررسی کن.',
   too_many_attempts: 'تعداد تلاش‌های اشتباه زیاد بود. یک دقیقه بعد دوباره امتحان کن.',
   room_full: 'ظرفیت این اتاق پر است.',
@@ -80,7 +81,11 @@ export const api = {
   chooseWord: (code: string, word: string) =>
     call<{ ok: boolean }>('choose_word', { p_code: code, p_token: getToken(), p_word: word }),
 
-  startGame: (code: string) => call<{ ok: boolean }>('start_game', { p_code: code, p_token: getToken() }),
+  startGame: (code: string, cycles = 2) =>
+    call<{ ok: boolean }>('start_game', { p_code: code, p_token: getToken(), p_cycles: cycles }),
+
+  kickPlayer: (code: string, playerId: string) =>
+    call<{ ok: boolean }>('kick_player', { p_code: code, p_token: getToken(), p_player_id: playerId }),
 
   endGame: (code: string) => call<{ ok: boolean }>('end_game', { p_code: code, p_token: getToken() }),
 
@@ -89,4 +94,20 @@ export const api = {
 
   leaveRoom: (code: string) =>
     call<{ ok: boolean }>('leave_room', { p_code: code, p_token: getToken() }),
+}
+
+// هنگام بستن تب: به سرور خبر می‌دهیم. اگر تا ۱۵ ثانیه برنگردیم از اتاق حذف می‌شویم
+// (رفرش صفحه این را لغو می‌کند). فقط کلید عمومی (apikey) فرستاده می‌شود.
+export function sendAway(code: string) {
+  if (!supabaseUrl || !supabaseKey) return
+  try {
+    void fetch(`${supabaseUrl}/rest/v1/rpc/mark_away`, {
+      method: 'POST',
+      keepalive: true,
+      headers: { 'Content-Type': 'application/json', apikey: supabaseKey },
+      body: JSON.stringify({ p_code: code, p_token: getToken() }),
+    }).catch(() => {})
+  } catch {
+    /* ignore */
+  }
 }
