@@ -64,6 +64,7 @@ export default function GuessPanel({ guesses, lastResult, canGuess, isPainter, s
             ) : (
               <>
                 <span className="font-black">{g.nickname}:</span> {g.content}
+                {g.is_close && <span className="ms-2 rounded-md bg-saffron px-1.5 py-0.5 text-xs font-black">🔥 نزدیک شدی!</span>}
               </>
             )}
           </li>

@@ -1,21 +1,29 @@
 import { useState } from 'react'
 import { copyText, formatCode, inviteLink, toFa } from '../lib/persian'
 import type { RoomState } from '../lib/types'
+import KickButton from './KickButton'
 import { useToast } from './Toast'
 
 type Props = {
   state: RoomState
   busy: boolean
-  onStart: () => void
+  onStart: (cycles: number) => void
+  onKick: (playerId: string) => void
 }
 
-export default function LobbyCard({ state, busy, onStart }: Props) {
+const MEDALS = ['🥇', '🥈', '🥉']
+
+export default function LobbyCard({ state, busy, onStart, onKick }: Props) {
   const toast = useToast()
   const { room, me, players } = state
   const [copied, setCopied] = useState(false)
+  const [cycles, setCycles] = useState(2)
   const enough = players.length >= 2
-  const hasScores = players.some((p) => p.score > 0)
+  const over = room.game_over
   const host = players.find((p) => p.is_host)
+  const ranked = [...players].sort((a, b) => b.score - a.score)
+  const topScore = ranked[0]?.score ?? 0
+  const winners = ranked.filter((p) => p.score === topScore && topScore > 0)
 
   const copy = async (text: string, msg: string) => {
     const ok = await copyText(text)
@@ -25,39 +33,69 @@ export default function LobbyCard({ state, busy, onStart }: Props) {
 
   return (
     <div className="card mx-auto mt-4 max-w-xl p-5 text-center sm:p-8">
-      <h1 className="text-2xl font-black">{hasScores ? 'بازی تمام شد' : 'لابی اتاق'}</h1>
+      {over ? (
+        <>
+          <div className="text-5xl" aria-hidden="true">🏆</div>
+          <h1 className="mt-1 text-2xl font-black">بازی تمام شد!</h1>
+          {winners.length > 0 && (
+            <p className="mt-1 text-lg font-black text-lapis">
+              {winners.length === 1
+                ? `${winners[0].nickname}${winners[0].is_me ? ' (تو)' : ''} برنده شد`
+                : `${winners.map((w) => w.nickname).join(' و ')} مساوی شدند`}
+            </p>
+          )}
+        </>
+      ) : (
+        <h1 className="text-2xl font-black">لابی اتاق</h1>
+      )}
+      {over && state.last_result && (
+        <p className="mt-1 text-sm font-bold text-ink/70">کلمه‌ی آخر «{state.last_result.word}» بود.</p>
+      )}
       <p className="mt-1 text-ink/70">
         «{room.name}» · {room.is_public ? 'اتاق عمومی' : 'اتاق خصوصی'} · تا {toFa(room.max_players)} نفر
       </p>
 
-      <div className="mx-auto mt-4 w-fit rounded-2xl border-2 border-dashed border-ink bg-tile px-8 py-3">
-        <div className="text-xs font-bold text-ink/60">کد اتاق</div>
-        <div className="text-4xl font-black tracking-[0.2em]">{formatCode(room.code)}</div>
-      </div>
+      {!over && (
+        <>
+          <div className="mx-auto mt-4 w-fit rounded-2xl border-2 border-dashed border-ink bg-tile px-8 py-3">
+            <div className="text-xs font-bold text-ink/60">کد اتاق</div>
+            <div className="text-4xl font-black tracking-[0.2em]">{formatCode(room.code)}</div>
+          </div>
 
-      <div className="mt-4 flex flex-wrap justify-center gap-3">
-        <button className="btn-plain" onClick={() => void copy(inviteLink(room.code), 'لینک دعوت کپی شد')}>
-          {copied ? 'کپی شد ✓' : 'کپی لینک دعوت'}
-        </button>
-        <button className="btn-plain" onClick={() => void copy(room.code, 'کد اتاق کپی شد')}>
-          کپی کد اتاق
-        </button>
-      </div>
-      {!room.is_public && (
-        <p className="mt-2 text-sm text-ink/70">این اتاق خصوصی است؛ کد یا لینک را فقط برای کسانی بفرست که می‌خواهی وارد شوند.</p>
+          <div className="mt-4 flex flex-wrap justify-center gap-3">
+            <button className="btn-plain" onClick={() => void copy(inviteLink(room.code), 'لینک دعوت کپی شد')}>
+              {copied ? 'کپی شد ✓' : 'کپی لینک دعوت'}
+            </button>
+            <button className="btn-plain" onClick={() => void copy(room.code, 'کد اتاق کپی شد')}>
+              کپی کد اتاق
+            </button>
+          </div>
+          {!room.is_public && (
+            <p className="mt-2 text-sm text-ink/70">این اتاق خصوصی است؛ کد یا لینک را فقط برای کسانی بفرست که می‌خواهی وارد شوند.</p>
+          )}
+        </>
       )}
 
       <h2 className="mb-2 mt-6 text-start text-lg font-black">
-        بازیکنان ({toFa(players.length)} از {toFa(room.max_players)})
+        {over ? 'جدول امتیازها' : `بازیکنان (${toFa(players.length)} از ${toFa(room.max_players)})`}
       </h2>
       <ul className="space-y-2 text-start">
-        {players.map((p, i) => (
-          <li key={p.id} className="flex items-center gap-3 rounded-xl border-2 border-ink bg-white px-3 py-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-lapis-soft text-sm font-black">{toFa(i + 1)}</span>
+        {(over ? ranked : players).map((p, i) => (
+          <li
+            key={p.id}
+            className={`flex items-center gap-3 rounded-xl border-2 border-ink px-3 py-2 ${
+              over && i === 0 && topScore > 0 ? 'bg-saffron-soft' : 'bg-white'
+            } ${!p.is_active ? 'opacity-60' : ''}`}
+          >
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-lapis-soft text-sm font-black">
+              {over && i < 3 && topScore > 0 ? MEDALS[i] : toFa(i + 1)}
+            </span>
             <span className="min-w-0 flex-1 truncate font-black">{p.nickname}</span>
             {p.is_me && <span className="rounded-md bg-ink px-1.5 py-0.5 text-[11px] font-bold text-white">تو</span>}
             {p.is_host && <span className="rounded-md bg-saffron px-1.5 py-0.5 text-[11px] font-black">میزبان</span>}
-            {hasScores && <span className="font-black">{toFa(p.score)} امتیاز</span>}
+            {!p.is_active && <span className="text-xs font-bold text-ink/60">قطع ارتباط</span>}
+            {over && <span className="font-black">{toFa(p.score)} امتیاز</span>}
+            {me.is_host && !p.is_me && <KickButton name={p.nickname} onKick={() => onKick(p.id)} />}
           </li>
         ))}
       </ul>
@@ -65,8 +103,30 @@ export default function LobbyCard({ state, busy, onStart }: Props) {
       <div className="mt-6">
         {me.is_host ? (
           <>
-            <button className="btn-primary w-full py-4 text-xl sm:w-auto sm:px-12" disabled={!enough || busy} onClick={onStart}>
-              {busy ? 'در حال شروع…' : hasScores ? 'شروع بازی تازه' : 'شروع بازی'}
+            <fieldset className="mb-4">
+              <legend className="mb-1.5 w-full text-sm font-bold">هر نفر چند بار نقاش شود؟</legend>
+              <div className="mx-auto flex max-w-xs justify-center gap-2">
+                {[1, 2, 3].map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    aria-pressed={cycles === n}
+                    onClick={() => setCycles(n)}
+                    className={`flex-1 rounded-xl border-2 border-ink py-2 text-lg font-black transition ${
+                      cycles === n ? 'bg-lapis text-white shadow-chunk-sm' : 'bg-white hover:bg-lapis-soft'
+                    }`}
+                  >
+                    {toFa(n)}
+                  </button>
+                ))}
+              </div>
+              {enough && (
+                <p className="mt-1.5 text-xs text-ink/60">در کل {toFa(players.length * cycles)} دور بازی می‌شود.</p>
+              )}
+            </fieldset>
+
+            <button className="btn-primary w-full py-4 text-xl sm:w-auto sm:px-12" disabled={!enough || busy} onClick={() => onStart(cycles)}>
+              {busy ? 'در حال شروع…' : over ? 'شروع بازی تازه' : 'شروع بازی'}
             </button>
             {!enough && <p className="mt-2 text-sm font-bold text-ink/70">برای شروع حداقل ۲ بازیکن لازم است. دوستت را دعوت کن.</p>}
             {enough && <p className="mt-2 text-sm text-ink/70">هر وقت همه آماده بودند شروع را بزن. بعد از شروع هم می‌توانند وارد شوند.</p>}

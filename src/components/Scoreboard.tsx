@@ -1,5 +1,6 @@
 import type { PlayerInfo } from '../lib/types'
 import { toFa } from '../lib/persian'
+import KickButton from './KickButton'
 
 const TINTS = ['bg-saffron', 'bg-firuze', 'bg-anar-soft', 'bg-lapis-soft']
 
@@ -12,10 +13,11 @@ function tint(name: string) {
 type Props = {
   players: PlayerInfo[]
   nextPainterId?: string | null
+  onKick?: (playerId: string) => void
 }
 
 // بازیکنان به ترتیب نوبت نقاشی فهرست می‌شوند
-export default function Scoreboard({ players, nextPainterId }: Props) {
+export default function Scoreboard({ players, nextPainterId, onKick }: Props) {
   const top = Math.max(0, ...players.map((p) => p.score))
   return (
     <section
@@ -23,7 +25,9 @@ export default function Scoreboard({ players, nextPainterId }: Props) {
       className="-mx-3 flex gap-3 overflow-x-auto px-3 pb-1 sm:-mx-4 sm:px-4 lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0 lg:pb-0"
     >
       {players.map((p) => {
-        const status = p.is_painter
+        const status = !p.is_active
+          ? 'قطع ارتباط…'
+          : p.is_painter
           ? 'نقاش این دور'
           : p.has_guessed
             ? 'درست حدس زد ✓'
@@ -34,6 +38,8 @@ export default function Scoreboard({ players, nextPainterId }: Props) {
           <div
             key={p.id}
             className={`card flex min-w-[10.5rem] shrink-0 items-center gap-3 p-3 lg:min-w-0 ${
+              !p.is_active ? 'opacity-60' : ''
+            } ${
               p.is_painter ? 'bg-saffron-soft' : p.has_guessed ? 'bg-firuze-soft' : ''
             }`}
           >
@@ -51,6 +57,7 @@ export default function Scoreboard({ players, nextPainterId }: Props) {
               </div>
               <div className="truncate text-xs font-bold text-ink/70">{status}</div>
             </div>
+            {onKick && !p.is_me && <KickButton name={p.nickname} onKick={() => onKick(p.id)} />}
             <div className="text-end">
               <div className="text-2xl font-black leading-none">{toFa(p.score)}</div>
               <div className="text-[11px] font-bold text-ink/60">امتیاز</div>

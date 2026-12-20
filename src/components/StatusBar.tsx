@@ -2,22 +2,69 @@ import { toFa } from '../lib/persian'
 
 type Props = {
   roundNumber: number
+  totalRounds: number
   secondsLeft: number
   totalSeconds: number
   headline: string
   detail?: string
   word?: string
-  hintLength?: number | null
+  hint?: string[] | null
+  category?: string | null
 }
 
-export default function StatusBar({ roundNumber, secondsLeft, totalSeconds, headline, detail, word, hintLength }: Props) {
+// راهنما: «_» حرف پنهان، فاصله = جداکننده‌ی کلمه‌ها، و حرف‌های آشکارشده
+function Hint({ hint }: { hint: string[] }) {
+  const letters = hint.filter((c) => c !== ' ').length
+  return (
+    <div className="mt-1.5 flex flex-wrap items-end gap-1" dir="rtl" aria-label={`کلمه ${toFa(letters)} حرف دارد`}>
+      {hint.map((c, i) =>
+        c === ' ' ? (
+          <span key={i} className="w-3" aria-hidden="true" />
+        ) : (
+          <span
+            key={i}
+            aria-hidden="true"
+            className={`flex h-9 w-7 items-center justify-center rounded-lg border-2 border-ink text-xl font-black ${
+              c === '_' ? 'bg-white' : 'bg-saffron pop-in'
+            }`}
+          >
+            {c === '_' ? '' : c}
+          </span>
+        ),
+      )}
+      <span className="ms-1 text-sm font-bold text-ink/70">{toFa(letters)} حرف</span>
+    </div>
+  )
+}
+
+export default function StatusBar({
+  roundNumber,
+  totalRounds,
+  secondsLeft,
+  totalSeconds,
+  headline,
+  detail,
+  word,
+  hint,
+  category,
+}: Props) {
   const ratio = totalSeconds > 0 ? Math.max(0, Math.min(1, secondsLeft / totalSeconds)) : 0
   const low = secondsLeft <= 10
   return (
     <div className="card overflow-hidden">
       <div className="flex items-center gap-3 p-3 sm:p-4">
         <div className="min-w-0 flex-1">
-          <div className="text-xs font-bold text-ink/60">دور {toFa(roundNumber)}</div>
+          <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-ink/60">
+            <span>
+              دور {toFa(roundNumber)}
+              {totalRounds > 0 ? ` از ${toFa(totalRounds)}` : ''}
+            </span>
+            {category && (
+              <span className="rounded-md border-2 border-ink bg-lapis-soft px-1.5 py-0.5 text-[11px] font-black text-ink">
+                دسته: {category}
+              </span>
+            )}
+          </div>
           <div className="truncate text-lg font-black sm:text-xl">{headline}</div>
           {detail && <div className="text-sm text-ink/70">{detail}</div>}
           {word && (
@@ -25,16 +72,7 @@ export default function StatusBar({ roundNumber, secondsLeft, totalSeconds, head
               {word}
             </div>
           )}
-          {!word && hintLength ? (
-            <div className="mt-1 flex items-center gap-2" aria-label={`کلمه ${toFa(hintLength)} حرف دارد`}>
-              <span className="flex gap-1" aria-hidden="true">
-                {Array.from({ length: hintLength }).map((_, i) => (
-                  <span key={i} className="h-1.5 w-5 rounded-full bg-ink" />
-                ))}
-              </span>
-              <span className="text-sm font-bold text-ink/70">{toFa(hintLength)} حرف</span>
-            </div>
-          ) : null}
+          {!word && hint && hint.length > 0 && <Hint hint={hint} />}
         </div>
         <div
           className={`flex h-16 w-16 shrink-0 flex-col items-center justify-center rounded-2xl border-2 border-ink ${low ? 'bg-anar text-white' : 'bg-firuze-soft'}`}

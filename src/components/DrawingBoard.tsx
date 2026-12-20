@@ -67,6 +67,7 @@ const DrawingBoard = forwardRef<BoardHandle, Props>(function DrawingBoard(
   const currentRef = useRef<Stroke | null>(null)
   const pendingRef = useRef<{ stroke: StrokeData; start: boolean } | null>(null)
   const rafRef = useRef<number | null>(null)
+  const restoreFromRef = useRef<string | null>(null)
   const [, setTick] = useState(0)
 
   const scheduleRender = useCallback(() => {
@@ -119,6 +120,27 @@ const DrawingBoard = forwardRef<BoardHandle, Props>(function DrawingBoard(
     return () => window.clearInterval(id)
   }, [isPainter, flush])
 
+  // کل نقاشی را در چند بسته می‌فرستیم تا از حد اندازه‌ی پیام نگذرد
+  const sendChunks = useCallback(
+    (kind: 'full' | 'restore') => {
+      const chunks: StrokeData[][] = []
+      let cur: StrokeData[] = []
+      let count = 0
+      for (const s of strokesRef.current) {
+        if (count + s.pts.length > 2500 && cur.length) {
+          chunks.push(cur)
+          cur = []
+          count = 0
+        }
+        cur.push({ sid: s.sid, color: s.color, width: s.width, pts: s.pts })
+        count += s.pts.length
+      }
+      chunks.push(cur)
+      chunks.forEach((strokes, i) => send('draw', { kind, rid: roundKey, from: myId, reset: i === 0, strokes }))
+    },
+    [send, roundKey, myId],
+  )
+
   useImperativeHandle(
     ref,
     () => ({
@@ -140,7 +162,17 @@ const DrawingBoard = forwardRef<BoardHandle, Props>(function DrawingBoard(
         scheduleRender()
       },
       handleDraw(p) {
-        if (!p || p.rid !== roundKey || p.from !== painterId || isPainter) return
+        if (!p || p.rid !== roundKey) return
+        // نقاشی که صفحه را رفرش کرده، نقاشی‌اش را از اولین حدس‌زننده‌ای که جواب بدهد بازمی‌گرداند
+        if (isPainter) {
+          if (p.kind !== 'restore' || (strokesRef.current.length > 0 && p.reset)) return
+          if (p.reset) restoreFromRef.current = p.from
+          if (restoreFromRef.current !== p.from) return
+          for (const s of (p.strokes ?? []) as StrokeData[]) upsert(s, true)
+          scheduleRender()
+          return
+        }
+        if (p.from !== painterId) return
         if (p.kind === 'clear') {
           strokesRef.current = []
         } else if (p.kind === 'undo') {
@@ -154,28 +186,28 @@ const DrawingBoard = forwardRef<BoardHandle, Props>(function DrawingBoard(
         scheduleRender()
       },
       handleSyncRequest(p) {
-        if (!isPainter || !p || p.rid !== roundKey) return
-        // کل نقاشی را در چند بسته می‌فرستیم تا از حد اندازه‌ی پیام نگذرد
-        const chunks: StrokeData[][] = []
-        let cur: StrokeData[] = []
-        let count = 0
-        for (const s of strokesRef.current) {
-          if (count + s.pts.length > 2500 && cur.length) {
-            chunks.push(cur)
-            cur = []
-            count = 0
-          }
-          cur.push({ sid: s.sid, color: s.color, width: s.width, pts: s.pts })
-          count += s.pts.length
+        if (!p || p.rid !== roundKey) return
+        // درخواست بازیابی از طرف نقاش: حدس‌زننده‌ها نقاشی‌ای را که دارند برایش می‌فرستند
+        if (p.restore) {
+          if (isPainter || strokesRef.current.length === 0) return
+          sendChunks('restore')
+          return
         }
-        chunks.push(cur)
-        chunks.forEach((strokes, i) =>
-          send('draw', { kind: 'full', rid: roundKey, from: myId, reset: i === 0, strokes }),
-        )
+        if (!isPainter) return
+        sendChunks('full')
       },
     }),
-    [flush, send, roundKey, myId, painterId, isPainter, upsert, scheduleRender],
+    [flush, send, sendChunks, roundKey, myId, painterId, isPainter, upsert, scheduleRender],
   )
+
+  // نقاش بعد از رفرش: نقاشی‌اش را از حدس‌زننده‌ها می‌خواهد
+  useEffect(() => {
+    if (!isPainter || !subscribed) return
+    const id = window.setTimeout(() => {
+      if (strokesRef.current.length === 0) send('sync', { rid: roundKey, from: myId, restore: true })
+    }, 1500)
+    return () => window.clearTimeout(id)
+  }, [isPainter, subscribed, send, roundKey, myId])
 
   // حدس‌زننده در صورت خالی بودن بوم، هر چند ثانیه نقاشی را از نقاش می‌خواهد
   useEffect(() => {
