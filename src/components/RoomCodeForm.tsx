@@ -33,6 +33,7 @@ export default function RoomCodeForm({ title, description, error, busy, onSubmit
         id={id}
         autoFocus
         inputMode="numeric"
+        dir="ltr"
         autoComplete="off"
         placeholder="کد ۶ رقمی یا لینک دعوت"
         className={`field text-center text-xl tracking-widest ${error ? 'border-anar bg-anar-soft' : ''}`}
