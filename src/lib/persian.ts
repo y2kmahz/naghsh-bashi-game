@@ -11,7 +11,7 @@ export function fromFaDigits(value: string): string {
 }
 
 export function formatCode(code: string): string {
-  return toFa(code.replace(/(\d{3})(\d{3})/, '$1 $2'))
+  return toFa(code.replace(/\s+/g, ''))
 }
 
 export function inviteLink(code: string): string {
