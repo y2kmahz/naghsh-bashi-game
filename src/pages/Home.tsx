@@ -166,6 +166,7 @@ export default function Home() {
                 <input
                   className="field w-44 text-center tracking-widest"
                   inputMode="numeric"
+                  dir="ltr"
                   aria-label="کد اتاق"
                   placeholder="کد اتاق یا لینک"
                   value={codeInput}
@@ -250,7 +251,7 @@ export default function Home() {
                             🔒 خصوصی
                           </span>
                         )}
-                        {r.code ? `کد: ${formatCode(r.code)}` : 'ورود فقط با کد اتاق'}
+                        {r.code ? <>کد: <span dir="ltr">{formatCode(r.code)}</span></> : 'ورود فقط با کد اتاق'}
                       </p>
                     </div>
                     <span

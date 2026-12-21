@@ -308,7 +308,7 @@ export default function Room() {
         <div className="flex items-center gap-2">
           <div className="hidden text-end sm:block">
             <div className="max-w-[10rem] truncate text-sm font-black">{room.name}</div>
-            <div className="text-xs font-bold text-ink/60">کد: {formatCode(room.code)}</div>
+            <div className="text-xs font-bold text-ink/60">کد: <span dir="ltr">{formatCode(room.code)}</span></div>
           </div>
           <button
             className="btn-plain px-3 py-2 text-sm"
