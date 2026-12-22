@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from 'react'
 import type { StrokeData } from '../lib/types'
+import { uploadDrawing } from '../lib/worker'
 
 export const BOARD_W = 800
 export const BOARD_H = 600
@@ -83,6 +84,14 @@ const DrawingBoard = forwardRef<BoardHandle, Props>(function DrawingBoard(
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current)
     },
     [],
+  )
+
+  // پایان دور (بوم عوض می‌شود): نقاشی نهایی برای آرشیو فرستاده می‌شود
+  useEffect(
+    () => () => {
+      if (strokesRef.current.length > 0) uploadDrawing(roundKey, strokesRef.current, isPainter)
+    },
+    [roundKey, isPainter],
   )
 
   const upsert = useCallback((s: StrokeData, replace: boolean) => {

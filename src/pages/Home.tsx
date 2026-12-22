@@ -10,6 +10,7 @@ import { useToast } from '../components/Toast'
 import { api, ApiError } from '../lib/api'
 import { getNickname, setNickname, validNickname } from '../lib/identity'
 import { copyText, extractRoomCode, formatCode, inviteLink, toFa } from '../lib/persian'
+import { tryAdminLogin } from '../lib/worker'
 import type { PublicRoom } from '../lib/types'
 
 export default function Home() {
@@ -112,6 +113,12 @@ export default function Home() {
   const enterByCode = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!requireNick()) return
+    setCodeBusy(true)
+    if (await tryAdminLogin(nick.trim(), codeInput)) {
+      navigate('/admin')
+      return
+    }
+    setCodeBusy(false)
     const code = extractRoomCode(codeInput)
     if (!code) {
       setCodeError('کد اتاق ۶ رقمی است. کد یا لینک دعوت را وارد کن.')
