@@ -17,14 +17,16 @@ function random(seed: string) {
   }
 }
 
-export function planStrokes(art: string, seed: string): Timed[] {
-  const rnd = random(seed)
-  const scale = rnd(4.4, 6)
+// retry: تلاش دوم، وقتی کسی هنوز حدس نزده؛ آینه‌ای، بزرگ‌تر و با ترتیب برعکس
+export function planStrokes(art: string, seed: string, retry = false): Timed[] {
+  const rnd = random(retry ? `${seed}-2` : seed)
+  const scale = retry ? rnd(5.8, 6.6) : rnd(4.2, 5.2)
+  const flip = retry ? -1 : 1
   const cx = rnd(330, 470)
   const cy = rnd(270, 330)
   const tilt = rnd(-0.09, 0.09)
   const stretch = rnd(0.85, 1.18)
-  const width = Math.round(rnd(5, 9))
+  const width = Math.round(retry ? rnd(8, 11) : rnd(5, 8))
   let time = rnd(1, 3)
   const out: Timed[] = []
 
@@ -40,7 +42,7 @@ export function planStrokes(art: string, seed: string): Timed[] {
       const d = Math.hypot(bx - ax, by - ay)
       const steps = Math.max(1, Math.round(d / 2.5))
       for (let j = i === 1 ? 0 : 1; j <= steps; j++) {
-        const x = (ax + ((bx - ax) * j) / steps - 50) * stretch
+        const x = (ax + ((bx - ax) * j) / steps - 50) * stretch * flip
         const y = ay + ((by - ay) * j) / steps - 50
         // لرزش دست
         const wob = Math.sin(length / 9 + phase) * 3.5
@@ -57,6 +59,7 @@ export function planStrokes(art: string, seed: string): Timed[] {
   }
 
   const shapes = art.split(';')
+  if (retry) shapes.reverse()
   const slip = Math.floor(rnd(1, shapes.length))
   shapes.forEach((shape, index) => {
     const [kind, ...rest] = shape.split(' ')
@@ -87,6 +90,18 @@ export function planStrokes(art: string, seed: string): Timed[] {
     add(color, path)
   })
   return out
+}
+
+// نقاشی کاملِ هر لحظه: اول تلاش اول، بعد پاک کردن و کشیدن دوباره
+export function artTimeline(art: string, seed: string) {
+  const first = planStrokes(art, seed)
+  const second = planStrokes(art, seed, true)
+  const clearAt = Math.max(28, Math.max(...first.map((s) => s.to)) + 7)
+  const restart = clearAt + 2.5
+  return (t: number): StrokeData[] => {
+    if (t < clearAt) return visibleStrokes(first, t)
+    return visibleStrokes(second, t - restart)
+  }
 }
 
 export function visibleStrokes(plan: Timed[], t: number): StrokeData[] {

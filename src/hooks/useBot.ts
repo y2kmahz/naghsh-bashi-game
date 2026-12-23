@@ -3,6 +3,10 @@ import { getToken } from '../lib/identity'
 import { supabase } from '../lib/supabase'
 import type { ArtPlan } from '../lib/botArt'
 
+export function reportInk(code: string, ink: number) {
+  void supabase!.rpc('bot_ink', { p_code: code, p_token: getToken(), p_ink: ink }).then(() => {}, () => {})
+}
+
 export function useBot(code: string, roundKey: string): ArtPlan | null {
   const [plan, setPlan] = useState<(ArtPlan & { key: string }) | null>(null)
   useEffect(() => {

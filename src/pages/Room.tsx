@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import Logo from '../components/Logo'
 import NicknameField from '../components/NicknameField'
-import { useBot } from '../hooks/useBot'
+import { reportInk, useBot } from '../hooks/useBot'
 import DrawingBoard, { type BoardHandle, type Tool } from '../components/DrawingBoard'
 import Toolbar, { PALETTE } from '../components/Toolbar'
 import Scoreboard from '../components/Scoreboard'
@@ -385,6 +385,7 @@ export default function Room() {
               ref={boardRef}
               roundKey={roundKey}
               art={botArt}
+              onInk={state.room.is_public ? (ink) => reportInk(state.room.code, ink) : undefined}
               painterId={round.painter_id}
               myId={me.id}
               canDraw={isPainter && round.status === 'drawing' && secondsLeft > 0}
