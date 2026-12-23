@@ -10,6 +10,7 @@ import {
 } from 'react'
 import type { StrokeData } from '../lib/types'
 import { uploadDrawing } from '../lib/worker'
+import { planStrokes, visibleStrokes, type ArtPlan } from '../lib/botArt'
 
 export const BOARD_W = 800
 export const BOARD_H = 600
@@ -36,6 +37,7 @@ type Props = {
   width: number
   subscribed: boolean
   send: (event: 'draw' | 'sync', payload: unknown) => void
+  art?: ArtPlan | null
   children?: ReactNode
 }
 
@@ -59,7 +61,7 @@ const StrokePath = memo(function StrokePath({ d, color, width }: { d: string; co
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-3)
 
 const DrawingBoard = forwardRef<BoardHandle, Props>(function DrawingBoard(
-  { roundKey, painterId, myId, canDraw, tool, color, width, subscribed, send, children },
+  { roundKey, painterId, myId, canDraw, tool, color, width, subscribed, send, art, children },
   ref,
 ) {
   const isPainter = painterId === myId
@@ -235,6 +237,20 @@ const DrawingBoard = forwardRef<BoardHandle, Props>(function DrawingBoard(
       document.removeEventListener('visibilitychange', onVisible)
     }
   }, [isPainter, subscribed, send, roundKey, myId])
+
+  // نقاشیِ آماده (بدون نقاشِ زنده) همین‌جا کم‌کم کشیده می‌شود
+  const artKey = art?.art
+  useEffect(() => {
+    if (!art) return
+    const plan = planStrokes(art.art, art.seed)
+    const t0 = Date.now() - art.elapsed * 1000
+    const id = window.setInterval(() => {
+      strokesRef.current = visibleStrokes(plan, (Date.now() - t0) / 1000).map((s) => ({ ...s, d: toPath(s.pts) }))
+      scheduleRender()
+    }, 100)
+    return () => window.clearInterval(id)
+    // فقط با عوض شدن طرح دوباره ساخته می‌شود
+  }, [artKey, scheduleRender]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const toPoint = (e: React.PointerEvent): number[] => {
     const r = svgRef.current!.getBoundingClientRect()

@@ -340,6 +340,12 @@ function Body({ view, period, setPeriod, data, go, remove, removeRecord }: BodyP
             <b>دور {n(r.number)}</b><br />
             🎨 {r.painter ?? '—'} کلمه‌ی «{r.word ?? '—'}» را کشید<br />
             ✅ {r.solvers ? r.solvers.map((x: any) => `${x.nickname} (+${toFa(x.points)})`).join('، ') : 'کسی درست حدس نزد'}
+            {r.messages && (
+              <details>
+                <summary className="cursor-pointer font-black">💬 پیام‌ها ({toFa(r.messages.length)})</summary>
+                {r.messages.map((m: any, i: number) => <p key={i}>{m.nickname}: {m.text} {m.correct && '✅'}</p>)}
+              </details>
+            )}
           </div>
         </div>
       ))}
