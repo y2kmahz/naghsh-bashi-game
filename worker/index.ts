@@ -153,6 +153,24 @@ async function drawing(req: Request, env: Env, id: string) {
   })
 }
 
+// اول فایل‌های نقاشی حذف می‌شوند، بعد رکوردها
+async function remove(env: Env, kind: string, id: string) {
+  if (!UUID.test(id)) return json({ error: 'bad_id' }, 400)
+  const args = { p_kind: kind, p_id: id }
+  const plan = await rpc<{ ok: boolean; reason?: string; paths?: string[] }>(env, 'admin_delete', { ...args, p_commit: false })
+  if (!plan.ok) return json({ error: plan.reason }, 409)
+  if (plan.paths?.length) {
+    const res = await supa(env, '/storage/v1/object/drawings', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prefixes: plan.paths }),
+    })
+    if (!res.ok) return json({ error: 'delete_failed' }, 502)
+  }
+  await rpc(env, 'admin_delete', { ...args, p_commit: true })
+  return json({ ok: true })
+}
+
 async function route(req: Request, env: Env, url: URL): Promise<Response> {
   const p = url.pathname
   // درخواست‌های تغییردهنده فقط از خود سایت
@@ -167,6 +185,8 @@ async function route(req: Request, env: Env, url: URL): Promise<Response> {
   if (p === '/api/admin/logout' && req.method === 'POST') return json({ ok: true }, 200, { 'Set-Cookie': cookie('', 0) })
   if (p.startsWith('/api/admin/drawing/') && (req.method === 'GET' || req.method === 'DELETE'))
     return drawing(req, env, p.slice('/api/admin/drawing/'.length))
+  const del = p.match(/^\/api\/admin\/(game|room|player)\/([^/]+)$/)
+  if (del && req.method === 'DELETE') return remove(env, del[1], del[2])
   if (p === '/api/admin/data' && req.method === 'GET') {
     const q = url.searchParams
     const id = q.get('id')
