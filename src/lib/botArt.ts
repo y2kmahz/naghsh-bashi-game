@@ -17,16 +17,19 @@ function random(seed: string) {
   }
 }
 
-// retry: تلاش دوم، وقتی کسی هنوز حدس نزده؛ آینه‌ای، بزرگ‌تر و با ترتیب برعکس
-export function planStrokes(art: string, seed: string, retry = false): Timed[] {
-  const rnd = random(retry ? `${seed}-2` : seed)
-  const scale = retry ? rnd(5.8, 6.6) : rnd(4.2, 5.2)
+// try 1: اولین تلاش. try 2: آینه‌ای، بزرگ‌تر، ترتیب برعکس.
+// try 3: پررنگ و درشت، شکل اصلی دوبار، با فلشی که به نقاشی اشاره می‌کند
+export function planStrokes(art: string, seed: string, attempt = 1): Timed[] {
+  const rnd = random(attempt === 1 ? seed : `${seed}-${attempt}`)
+  const retry = attempt === 2
+  const last = attempt === 3
+  const scale = retry ? rnd(5.8, 6.6) : last ? rnd(5.0, 5.4) : rnd(4.2, 5.2)
   const flip = retry ? -1 : 1
-  const cx = rnd(330, 470)
+  const cx = last ? rnd(310, 350) : rnd(330, 470)
   const cy = rnd(270, 330)
   const tilt = rnd(-0.09, 0.09)
   const stretch = rnd(0.85, 1.18)
-  const width = Math.round(retry ? rnd(8, 11) : rnd(5, 8))
+  const width = Math.round(retry ? rnd(8, 11) : last ? rnd(10, 13) : rnd(5, 8))
   let time = rnd(1, 3)
   const out: Timed[] = []
 
@@ -60,6 +63,11 @@ export function planStrokes(art: string, seed: string, retry = false): Timed[] {
 
   const shapes = art.split(';')
   if (retry) shapes.reverse()
+  // تلاش سوم: اول شکل‌های بزرگ، و پررنگ‌کردنِ اولین شکل
+  if (last) {
+    shapes.sort((a, b) => b.length - a.length)
+    shapes.splice(1, 0, shapes[0])
+  }
   const slip = Math.floor(rnd(1, shapes.length))
   shapes.forEach((shape, index) => {
     const [kind, ...rest] = shape.split(' ')
@@ -89,19 +97,29 @@ export function planStrokes(art: string, seed: string, retry = false): Timed[] {
     }
     add(color, path)
   })
+  if (last) {
+    add(COLORS.r, [[118, 18], [99, 34]])
+    add(COLORS.r, [[99, 22], [99, 34], [111, 34]])
+  }
   return out
 }
 
-// نقاشی کاملِ هر لحظه: اول تلاش اول، بعد پاک کردن و کشیدن دوباره
+// نقاشی کاملِ هر لحظه: تلاش اول، پاک کردن و تلاش دوم، و در آخر تلاش سوم
 export function artTimeline(art: string, seed: string) {
-  const first = planStrokes(art, seed)
-  const second = planStrokes(art, seed, true)
-  const clearAt = Math.max(28, Math.max(...first.map((s) => s.to)) + 7)
-  const restart = clearAt + 2.5
-  return (t: number): StrokeData[] => {
-    if (t < clearAt) return visibleStrokes(first, t)
-    return visibleStrokes(second, t - restart)
+  // هر تلاش در بازه‌ی خودش جا می‌شود تا سومی هم پیش از پایان دور تمام شود
+  const fit = (attempt: number, start: number, end: number) => {
+    const plan = planStrokes(art, seed, attempt)
+    const length = Math.max(...plan.map((s) => s.to))
+    const k = Math.min(1, (end - start) / length)
+    return plan.map((s) => ({ ...s, from: start + s.from * k, to: start + s.to * k }))
   }
+  const done = (plan: Timed[]) => Math.max(...plan.map((s) => s.to))
+  const first = fit(1, 0, 25)
+  const clear1 = Math.max(27, done(first) + 6)
+  const second = fit(2, clear1 + 2, 50)
+  const clear2 = Math.max(54, done(second) + 6)
+  const third = fit(3, clear2 + 2, 80)
+  return (t: number): StrokeData[] => visibleStrokes(t < clear1 ? first : t < clear2 ? second : third, t)
 }
 
 export function visibleStrokes(plan: Timed[], t: number): StrokeData[] {
