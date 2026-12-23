@@ -13,7 +13,7 @@ const CONFIRM: Record<Kind, string> = {
   game: 'این بازی و نقاشی‌هایش حذف شود؟',
 }
 
-const TABS: [View, string][] = [['dashboard', 'داشبورد'], ['players', 'بازیکنان'], ['rooms', 'اتاق‌ها'], ['games', 'بازی‌ها'], ['drawings', 'نقاشی‌ها']]
+const TABS: [View, string][] = [['dashboard', 'خانه'], ['games', 'بازی‌ها'], ['players', 'بازیکنان'], ['drawings', 'نقاشی‌ها']]
 const STATUS: Record<string, string> = { playing: 'در حال بازی', waiting: 'منتظر شروع', closed: 'بسته شده', completed: 'کامل', aborted: 'نیمه‌تمام' }
 const FILTERS: Partial<Record<View, [string, string][]>> = {
   dashboard: [['day', 'روزانه'], ['week', 'هفتگی'], ['month', 'ماهانه']],
@@ -53,10 +53,11 @@ export default function Admin() {
   const [page, setPage] = useState(0)
   const [result, setResult] = useState<{ view: View; data: any } | null>(null)
   const [error, setError] = useState('')
+  const [more, setMore] = useState(false)
 
   const go: Go = (v, i = '') => {
     setPlace({ view: v, id: i })
-    setQ(''); setStatus(''); setFrom(''); setTo(''); setPage(0)
+    setQ(''); setStatus(''); setFrom(''); setTo(''); setPage(0); setMore(false)
     window.scrollTo(0, 0)
   }
 
@@ -119,17 +120,22 @@ export default function Admin() {
       {(isList || filters) && (
         <div className="mb-4 flex flex-wrap items-end gap-2">
           {isList && <input className="field w-full sm:w-64" placeholder="جست‌وجو: نام، کد اتاق…" value={q} onChange={(e) => { setQ(e.target.value); setPage(0) }} />}
-          {filters && (
+          {filters && (more || view === 'dashboard') && (
             <select className="field w-auto" aria-label="فیلتر" value={status} onChange={(e) => { setStatus(e.target.value); setPage(0) }}>
               {filters.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
             </select>
           )}
-          {isList && ([['از', from, setFrom], ['تا', to, setTo]] as const).map(([label, value, set]) => (
+          {isList && <button className="btn-plain px-3 py-2 text-sm" onClick={() => setMore(!more)}>فیلتر</button>}
+          {isList && more && ([['از', from, setFrom], ['تا', to, setTo]] as const).map(([label, value, set]) => (
             <label key={label} className="text-sm font-bold">{label}
               <input type="date" className="field w-auto" value={value} onChange={(e) => { set(e.target.value); setPage(0) }} />
             </label>
           ))}
         </div>
+      )}
+
+      {['player', 'room', 'game'].includes(view) && (
+        <button className="btn-plain mb-3 px-3 py-2 text-sm" onClick={() => go(view === 'room' ? 'rooms' : view === 'game' ? 'games' : 'players')}>بازگشت</button>
       )}
 
       {error && <p role="alert" className="mb-3 rounded-lg bg-anar-soft px-3 py-2 font-bold text-anar">{error}</p>}
@@ -148,16 +154,19 @@ export default function Admin() {
 function Table({ head, rows }: { head: string[]; rows: ReactNode[][] }) {
   if (!rows.length) return <div className="card p-6 text-center text-ink/70">موردی نیست.</div>
   return (
-    <div className="card overflow-x-auto">
-      <table className="w-full whitespace-nowrap text-sm">
-        <thead><tr>{head.map((h) => <th key={h} className="p-3 text-start">{h}</th>)}</tr></thead>
-        <tbody>
-          {rows.map((row, i) => (
-            <tr key={i} className="border-t-2 border-ink/10">{row.map((c, j) => <td key={j} className="p-3">{c}</td>)}</tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <ul className="card divide-y-2 divide-ink/10">
+      {rows.map((row, i) => (
+        <li key={i} className="flex items-center gap-3 p-3">
+          <div className="min-w-0 flex-1">
+            <div className="font-black">{row[0]}</div>
+            <div className="flex flex-wrap gap-x-4 text-sm text-ink/70">
+              {row.slice(1).map((c, j) => head[j + 1] && c !== '—' && <span key={j}>{head[j + 1]}: {c}</span>)}
+            </div>
+          </div>
+          {row.map((c, j) => !head[j] && <div key={j}>{c}</div>)}
+        </li>
+      ))}
+    </ul>
   )
 }
 
@@ -183,9 +192,16 @@ function Body({ view, period, data, go, remove, removeRecord }: BodyProps) {
     return (
       <>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          {([['کل بازیکنان', n(s.players)], ['آنلاین الان', n(s.online)], ['فعال در ۲۴ ساعت', n(s.active_24h)], ['کل بازی‌ها', n(s.games)],
-            ['بازی در جریان', n(s.playing)], ['اتاق عمومی', n(s.public_rooms)], ['اتاق خصوصی', n(s.private_rooms)], ['نقاشی‌ها', n(s.drawings)],
-            ['حجم نقاشی‌ها', size(s.bytes)]] as const).map(([l, v]) => <Stat key={l} label={l} value={v} />)}
+          {([['games', 'بازی‌ها', n(s.games), `${n(s.playing)} در جریان`],
+            ['players', 'بازیکنان', n(s.players), `${n(s.online)} آنلاین · ${n(s.active_24h)} فعال امروز`],
+            ['rooms', 'اتاق‌ها', n(s.public_rooms + s.private_rooms), `${n(s.public_rooms)} عمومی · ${n(s.private_rooms)} خصوصی`],
+            ['drawings', 'نقاشی‌ها', n(s.drawings), size(s.bytes)]] as const).map(([v, label, value, note]) => (
+            <button key={v} className="card p-4 text-start" onClick={() => go(v)}>
+              <div className="text-sm text-ink/60">{label}</div>
+              <div className="text-3xl font-black">{value}</div>
+              <div className="text-xs text-ink/60">{note}</div>
+            </button>
+          ))}
         </div>
         <Title>تعداد بازی‌ها</Title>
         <div className="card flex h-48 items-end gap-1 overflow-x-auto p-3" dir="ltr">
@@ -202,8 +218,8 @@ function Body({ view, period, data, go, remove, removeRecord }: BodyProps) {
   }
 
   if (view === 'players')
-    return <Table head={['نام', 'اولین ورود', 'آخرین فعالیت', 'بازی‌ها', 'امتیاز', '']} rows={data.map((p: any) => [
-      <Link onClick={() => go('player', p.id)}>{p.nickname}</Link>, when(p.first_seen), when(p.last_seen), n(p.games), n(p.score), del('player', p.id)])} />
+    return <Table head={['نام', 'آخرین فعالیت', 'بازی‌ها', 'امتیاز', '']} rows={data.map((p: any) => [
+      <Link onClick={() => go('player', p.id)}>{p.nickname}</Link>, when(p.last_seen), n(p.games), n(p.score), del('player', p.id)])} />
 
   if (view === 'rooms')
     return <Table head={['کد', 'نام اتاق', 'نوع', 'سازنده', 'بازیکنان', 'تعداد', 'ساخت', 'وضعیت', '']} rows={data.map((r: any) => [
@@ -211,8 +227,8 @@ function Body({ view, period, data, go, remove, removeRecord }: BodyProps) {
       names(r.players), n(r.players?.length), when(r.created_at), STATUS[r.status], del('room', r.id)])} />
 
   if (view === 'games')
-    return <Table head={['شروع', 'پایان', 'کد', 'بازیکنان', 'دورها', 'وضعیت', '']} rows={data.map((g: any) => [
-      <Link onClick={() => go('game', g.id)}>{when(g.started_at)}</Link>, when(g.ended_at), toFa(g.code), names(g.players), n(g.rounds_played), STATUS[g.status], del('game', g.id)])} />
+    return <Table head={['شروع', 'کد', 'بازیکنان', 'وضعیت', '']} rows={data.map((g: any) => [
+      <Link onClick={() => go('game', g.id)}>{when(g.started_at)}</Link>, toFa(g.code), names(g.players), STATUS[g.status], del('game', g.id)])} />
 
   if (view === 'drawings') {
     if (!data.length) return <div className="card p-6 text-center text-ink/70">موردی نیست.</div>
