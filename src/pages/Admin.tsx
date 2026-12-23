@@ -27,6 +27,22 @@ const size = (b: number) => (b < 1048576 ? `${toFa((b / 1024).toFixed(1))} کی�
 const n = (v: number) => toFa(v ?? 0)
 const src = (id: string) => `/api/admin/drawing/${id}`
 
+// گروه‌بندی آمار روزانه بر اساس تقویم شمسی (هفته از شنبه)
+const fa = (d: Date, o: Intl.DateTimeFormatOptions) => d.toLocaleDateString('fa-IR', { timeZone: 'UTC', ...o })
+
+function group(days: { date: string; count: number }[], period: string) {
+  const out = new Map<string, { label: string; count: number }>()
+  for (const { date, count } of days) {
+    const d = new Date(date)
+    if (period === 'week') d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 1) % 7))
+    const label = period === 'month' ? fa(d, { month: 'long', year: 'numeric' }) : fa(d, { day: 'numeric', month: 'short' })
+    const item = out.get(label) ?? { label, count: 0 }
+    item.count += count
+    out.set(label, item)
+  }
+  return [...out.values()].slice(-30)
+}
+
 export default function Admin() {
   const navigate = useNavigate()
   const [{ view, id }, setPlace] = useState<{ view: View; id: string }>({ view: 'dashboard', id: '' })
@@ -117,7 +133,7 @@ export default function Admin() {
       )}
 
       {error && <p role="alert" className="mb-3 rounded-lg bg-anar-soft px-3 py-2 font-bold text-anar">{error}</p>}
-      {!data ? <div className="card p-6 text-center">در حال بارگذاری…</div> : <Body view={view} data={data} go={go} remove={remove} removeRecord={removeRecord} />}
+      {!data ? <div className="card p-6 text-center">در حال بارگذاری…</div> : <Body view={view} period={status} data={data} go={go} remove={remove} removeRecord={removeRecord} />}
 
       {isList && data && (
         <div className="mt-4 flex justify-center gap-2">
@@ -154,15 +170,16 @@ const Stat = ({ label, value }: { label: string; value: string }) => (
 )
 const names = (list?: string[]) => <span className="block max-w-xs truncate" title={list?.join('، ')}>{list?.join('، ') ?? '—'}</span>
 
-type BodyProps = { view: View; data: any; go: Go; remove: (id: string) => void; removeRecord: (kind: Kind, id: string) => void }
+type BodyProps = { view: View; period: string; data: any; go: Go; remove: (id: string) => void; removeRecord: (kind: Kind, id: string) => void }
 
-function Body({ view, data, go, remove, removeRecord }: BodyProps) {
+function Body({ view, period, data, go, remove, removeRecord }: BodyProps) {
   const del = (kind: Kind, id: string) => (
     <button className="btn-danger px-3 py-1 text-sm" onClick={() => removeRecord(kind, id)}>حذف</button>
   )
   if (view === 'dashboard') {
     const s = data.stats
-    const max = Math.max(1, ...data.chart.map((c: any) => c.count))
+    const bars = group(data.chart, period)
+    const max = Math.max(1, ...bars.map((c) => c.count))
     return (
       <>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -172,11 +189,11 @@ function Body({ view, data, go, remove, removeRecord }: BodyProps) {
         </div>
         <Title>تعداد بازی‌ها</Title>
         <div className="card flex h-48 items-end gap-1 overflow-x-auto p-3" dir="ltr">
-          {data.chart.map((c: any) => (
-            <div key={c.date} className="flex h-full w-12 shrink-0 flex-col items-center justify-end text-xs" title={new Date(c.date).toLocaleDateString('fa-IR')}>
+          {bars.map((c) => (
+            <div key={c.label} className="flex h-full w-16 shrink-0 flex-col items-center justify-end text-xs">
               <span>{n(c.count)}</span>
-              <div className="w-full rounded-t border-2 border-ink bg-firuze" style={{ height: `${(c.count / max) * 75}%` }} />
-              <span>{new Date(c.date).toLocaleDateString('fa-IR', { day: 'numeric', month: 'short' })}</span>
+              <div className="w-10 rounded-t border-2 border-ink bg-firuze" style={{ height: `${(c.count / max) * 70}%` }} />
+              <span className="text-center" dir="rtl">{c.label}</span>
             </div>
           ))}
         </div>
