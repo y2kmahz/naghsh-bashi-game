@@ -5,6 +5,13 @@ import { toFa } from '../lib/persian'
 
 type View = 'dashboard' | 'players' | 'rooms' | 'games' | 'drawings' | 'player' | 'room' | 'game'
 type Go = (view: View, id?: string) => void
+type Kind = 'player' | 'room' | 'game'
+
+const CONFIRM: Record<Kind, string> = {
+  player: 'این بازیکن و امتیازهایش از تاریخچه حذف شود؟',
+  room: 'این اتاق با همه‌ی بازی‌ها و نقاشی‌هایش حذف شود؟',
+  game: 'این بازی و نقاشی‌هایش حذف شود؟',
+}
 
 const TABS: [View, string][] = [['dashboard', 'داشبورد'], ['players', 'بازیکنان'], ['rooms', 'اتاق‌ها'], ['games', 'بازی‌ها'], ['drawings', 'نقاشی‌ها']]
 const STATUS: Record<string, string> = { playing: 'در حال بازی', waiting: 'منتظر شروع', closed: 'بسته شده', completed: 'کامل', aborted: 'نیمه‌تمام' }
@@ -68,6 +75,14 @@ export default function Admin() {
     void load()
   }
 
+  const removeRecord = async (kind: Kind, recordId: string) => {
+    if (!window.confirm(CONFIRM[kind])) return
+    const res = await fetch(`/api/admin/${kind}/${recordId}`, { method: 'DELETE' }).catch(() => null)
+    if (res?.status === 409) return window.alert('این مورد هنوز فعال است (بازی در جریان یا اتاق باز). بعد از تمام شدن حذفش کن.')
+    if (!res?.ok) return setError('حذف انجام نشد.')
+    void load()
+  }
+
   const data = result && result.view === view ? result.data : null
   const isList = ['players', 'rooms', 'games', 'drawings'].includes(view)
   const filters = FILTERS[view]
@@ -102,7 +117,7 @@ export default function Admin() {
       )}
 
       {error && <p role="alert" className="mb-3 rounded-lg bg-anar-soft px-3 py-2 font-bold text-anar">{error}</p>}
-      {!data ? <div className="card p-6 text-center">در حال بارگذاری…</div> : <Body view={view} data={data} go={go} remove={remove} />}
+      {!data ? <div className="card p-6 text-center">در حال بارگذاری…</div> : <Body view={view} data={data} go={go} remove={remove} removeRecord={removeRecord} />}
 
       {isList && data && (
         <div className="mt-4 flex justify-center gap-2">
@@ -139,7 +154,12 @@ const Stat = ({ label, value }: { label: string; value: string }) => (
 )
 const names = (list?: string[]) => <span className="block max-w-xs truncate" title={list?.join('، ')}>{list?.join('، ') ?? '—'}</span>
 
-function Body({ view, data, go, remove }: { view: View; data: any; go: Go; remove: (id: string) => void }) {
+type BodyProps = { view: View; data: any; go: Go; remove: (id: string) => void; removeRecord: (kind: Kind, id: string) => void }
+
+function Body({ view, data, go, remove, removeRecord }: BodyProps) {
+  const del = (kind: Kind, id: string) => (
+    <button className="btn-danger px-3 py-1 text-sm" onClick={() => removeRecord(kind, id)}>حذف</button>
+  )
   if (view === 'dashboard') {
     const s = data.stats
     const max = Math.max(1, ...data.chart.map((c: any) => c.count))
@@ -153,10 +173,10 @@ function Body({ view, data, go, remove }: { view: View; data: any; go: Go; remov
         <Title>تعداد بازی‌ها</Title>
         <div className="card flex h-48 items-end gap-1 overflow-x-auto p-3" dir="ltr">
           {data.chart.map((c: any) => (
-            <div key={c.date} className="flex h-full min-w-[1.5rem] flex-1 flex-col items-center justify-end text-xs" title={new Date(c.date).toLocaleDateString('fa-IR')}>
+            <div key={c.date} className="flex h-full w-12 shrink-0 flex-col items-center justify-end text-xs" title={new Date(c.date).toLocaleDateString('fa-IR')}>
               <span>{n(c.count)}</span>
               <div className="w-full rounded-t border-2 border-ink bg-firuze" style={{ height: `${(c.count / max) * 75}%` }} />
-              <span>{new Date(c.date).toLocaleDateString('fa-IR', { day: 'numeric' })}</span>
+              <span>{new Date(c.date).toLocaleDateString('fa-IR', { day: 'numeric', month: 'short' })}</span>
             </div>
           ))}
         </div>
@@ -165,17 +185,17 @@ function Body({ view, data, go, remove }: { view: View; data: any; go: Go; remov
   }
 
   if (view === 'players')
-    return <Table head={['نام', 'اولین ورود', 'آخرین فعالیت', 'بازی‌ها', 'امتیاز']} rows={data.map((p: any) => [
-      <Link onClick={() => go('player', p.id)}>{p.nickname}</Link>, when(p.first_seen), when(p.last_seen), n(p.games), n(p.score)])} />
+    return <Table head={['نام', 'اولین ورود', 'آخرین فعالیت', 'بازی‌ها', 'امتیاز', '']} rows={data.map((p: any) => [
+      <Link onClick={() => go('player', p.id)}>{p.nickname}</Link>, when(p.first_seen), when(p.last_seen), n(p.games), n(p.score), del('player', p.id)])} />
 
   if (view === 'rooms')
-    return <Table head={['کد', 'نام اتاق', 'نوع', 'سازنده', 'بازیکنان', 'تعداد', 'ساخت', 'وضعیت']} rows={data.map((r: any) => [
+    return <Table head={['کد', 'نام اتاق', 'نوع', 'سازنده', 'بازیکنان', 'تعداد', 'ساخت', 'وضعیت', '']} rows={data.map((r: any) => [
       <Link onClick={() => go('room', r.id)}>{toFa(r.code)}</Link>, r.name, r.is_public ? 'عمومی' : 'خصوصی', r.creator ?? '—',
-      names(r.players), n(r.players?.length), when(r.created_at), STATUS[r.status]])} />
+      names(r.players), n(r.players?.length), when(r.created_at), STATUS[r.status], del('room', r.id)])} />
 
   if (view === 'games')
-    return <Table head={['شروع', 'پایان', 'کد', 'بازیکنان', 'دورها', 'وضعیت']} rows={data.map((g: any) => [
-      <Link onClick={() => go('game', g.id)}>{when(g.started_at)}</Link>, when(g.ended_at), toFa(g.code), names(g.players), n(g.rounds_played), STATUS[g.status]])} />
+    return <Table head={['شروع', 'پایان', 'کد', 'بازیکنان', 'دورها', 'وضعیت', '']} rows={data.map((g: any) => [
+      <Link onClick={() => go('game', g.id)}>{when(g.started_at)}</Link>, when(g.ended_at), toFa(g.code), names(g.players), n(g.rounds_played), STATUS[g.status], del('game', g.id)])} />
 
   if (view === 'drawings') {
     if (!data.length) return <div className="card p-6 text-center text-ink/70">موردی نیست.</div>
