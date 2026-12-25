@@ -11,6 +11,7 @@ import { api, ApiError } from '../lib/api'
 import { getNickname, setNickname, validNickname } from '../lib/identity'
 import { copyText, extractRoomCode, formatCode, inviteLink, toFa } from '../lib/persian'
 import { tryAdminLogin } from '../lib/worker'
+import { openFakeRoom, withFakeRooms } from '../lib/fakeRooms'
 import type { PublicRoom } from '../lib/types'
 
 export default function Home() {
@@ -32,7 +33,7 @@ export default function Home() {
 
   const loadRooms = useCallback(async () => {
     try {
-      setRooms(await api.listRooms())
+      setRooms(withFakeRooms(await api.listRooms()))
       setRoomsError(false)
     } catch {
       setRoomsError(true)
@@ -80,6 +81,15 @@ export default function Home() {
   const enter = (code: string) => {
     if (!requireNick()) return
     navigate(`/room/${code}`)
+  }
+
+  const enterPublic = async (room: PublicRoom) => {
+    if (!requireNick()) return
+    if (await openFakeRoom(room)) enter(room.code as string)
+    else {
+      toast.show('این اتاق دیگر در دسترس نیست')
+      void loadRooms()
+    }
   }
 
   const enterPrivate = (room: PublicRoom) => {
@@ -286,7 +296,7 @@ export default function Home() {
                     <button
                       className="btn-lapis flex-1"
                       disabled={full}
-                      onClick={() => (r.code ? enter(r.code) : enterPrivate(r))}
+                      onClick={() => (r.code ? void enterPublic(r) : enterPrivate(r))}
                     >
                       {full ? 'اتاق پر است' : r.code ? 'ورود به اتاق' : 'ورود با کد اتاق'}
                     </button>
