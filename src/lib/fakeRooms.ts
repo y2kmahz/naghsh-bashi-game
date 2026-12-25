@@ -40,7 +40,7 @@ function publicRoom(now: number, names: Set<string>, codes: Set<string | null>):
   return null
 }
 
-// اتاق خصوصی: منتظر شروع → طی ۱۰ تا ۴۰ ثانیه پر می‌شود → در حال بازی → بعد از ۵ تا ۱۰ دقیقه
+// اتاق خصوصی: منتظر شروع → طی ۳۰ تا ۹۰ ثانیه پر می‌شود → در حال بازی → بعد از ۵ تا ۱۰ دقیقه
 // پاک می‌شود → ۳۰ تا ۶۰ ثانیه بعد، اتاقی با نام دیگر
 function privateRoom(slot: 1 | 2, now: number): PublicRoom | null {
   const BLOCK = 6 * 3600_000
@@ -57,7 +57,7 @@ function privateRoom(slot: 1 | 2, now: number): PublicRoom | null {
     const age = (now - start) / 1000
     // جایگاه دوم گاهی خالی می‌ماند تا تعداد اتاق‌ها ثابت نباشد
     if (age < 0 || now >= start + life || (slot === 2 && (seed >>> 3) % 2 === 0)) return null
-    const fill = 10 + ((seed >>> 5) % 31)
+    const fill = 30 + ((seed >>> 5) % 61)
     const target = 2 + ((seed >>> 13) % 4)
     // آدم‌ها یکی‌یکی و با فاصله‌ی نامنظم وارد می‌شوند
     let count = 1
@@ -72,7 +72,7 @@ function privateRoom(slot: 1 | 2, now: number): PublicRoom | null {
       is_public: false,
       max_players: 8,
       player_count: count,
-      status: age >= fill + 3 ? 'playing' : 'waiting',
+      status: age >= fill + 5 + ((seed >>> 17) % 11) ? 'playing' : 'waiting',
     }
   }
 }

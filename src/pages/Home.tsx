@@ -109,6 +109,11 @@ export default function Home() {
     setPrivBusy(true)
     setPrivError(null)
     try {
+      // اتاق نمایشی: هیچ کدی واردش نمی‌کند؛ همان پیام کدِ اشتباه
+      if (privRoom.id.startsWith('f-')) {
+        await new Promise((done) => window.setTimeout(done, 500))
+        throw new ApiError('wrong_code', 'کد اتاق اشتباه است. دوباره بررسی کن.')
+      }
       const res = await api.joinRoom(code, nick.trim(), privRoom.id)
       navigate(`/room/${res.code}`)
     } catch (e) {
