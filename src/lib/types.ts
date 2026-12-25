@@ -1,4 +1,5 @@
 export type PublicRoom = {
+  world?: string | null
   id: string
   code: string | null // برای اتاق خصوصی هرگز فرستاده نمی‌شود
   name: string

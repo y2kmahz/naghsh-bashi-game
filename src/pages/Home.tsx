@@ -11,6 +11,7 @@ import { api, ApiError } from '../lib/api'
 import { getNickname, setNickname, validNickname } from '../lib/identity'
 import { copyText, extractRoomCode, formatCode, inviteLink, toFa } from '../lib/persian'
 import { tryAdminLogin } from '../lib/worker'
+import { WORLDS } from '../lib/worlds'
 import { openFakeRoom, withFakeRooms } from '../lib/fakeRooms'
 import type { PublicRoom } from '../lib/types'
 
@@ -263,7 +264,8 @@ export default function Home() {
             {rooms.map((r) => {
               const full = r.player_count >= r.max_players
               return (
-                <li key={r.id} className="card flex flex-col gap-3 p-4">
+                <li key={r.id} className={`card flex flex-col gap-3 p-4 ${r.world && WORLDS[r.world] ? `room-world world-${WORLDS[r.world].key}` : ''}`}>
+                  {r.world && WORLDS[r.world] && <div className="text-sm font-black">{WORLDS[r.world].icon} {r.world}</div>}
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <h3 className="truncate text-lg font-black">{r.name}</h3>

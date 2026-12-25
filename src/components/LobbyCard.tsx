@@ -4,6 +4,7 @@ import { copyText, formatCode, inviteLink, toFa } from '../lib/persian'
 import type { RoomState, WordCategory } from '../lib/types'
 import SupportLink from './SupportLink'
 import KickButton from './KickButton'
+import { isWorld, WORLDS } from '../lib/worlds'
 import { useToast } from './Toast'
 
 type Props = {
@@ -23,6 +24,10 @@ export default function LobbyCard({ state, busy, onStart, onKick }: Props) {
   const [allCats, setAllCats] = useState<WordCategory[]>([])
   const [picked, setPicked] = useState<string[] | null>(null) // null = همه
   const isHost = me.is_host
+  // دنیای ویژه جدا نگه داشته می‌شود تا انتخاب‌های معمولی دست نخورند
+  const [world, setWorld] = useState<string | null>(() => room.categories.find(isWorld) ?? null)
+  const [asking, setAsking] = useState<string | null>(null)
+  const normalCats = allCats.filter((c) => !isWorld(c.name))
   useEffect(() => {
     if (!isHost) return
     let alive = true
@@ -31,14 +36,14 @@ export default function LobbyCard({ state, busy, onStart, onKick }: Props) {
       alive = false
     }
   }, [isHost])
-  const selected = picked ?? allCats.map((c) => c.name)
+  const selected = picked ?? normalCats.map((c) => c.name)
   const toggleCat = (name: string) => {
-    const cur = picked ?? allCats.map((c) => c.name)
+    const cur = picked ?? normalCats.map((c) => c.name)
     const next = cur.includes(name) ? cur.filter((n) => n !== name) : [...cur, name]
     if (next.length === 0) return // حداقل یک دسته
-    setPicked(next.length === allCats.length ? null : next)
+    setPicked(next.length === normalCats.length ? null : next)
   }
-  const chosenWords = allCats.filter((c) => selected.includes(c.name)).reduce((s, c) => s + c.count, 0)
+  const chosenWords = normalCats.filter((c) => selected.includes(c.name)).reduce((s, c) => s + c.count, 0)
   const enough = players.length >= 2
   const over = room.game_over
   const host = players.find((p) => p.is_host)
@@ -74,7 +79,7 @@ export default function LobbyCard({ state, busy, onStart, onKick }: Props) {
       )}
       {!isHost && !over && (
         <p className="mt-1 text-sm text-ink/70">
-          دسته‌ی کلمه‌ها: {room.categories.length ? 'به انتخاب میزبان' : 'همه'}
+          دسته‌ی کلمه‌ها: {room.categories.find(isWorld) ?? (room.categories.length ? 'به انتخاب میزبان' : 'همه')}
         </p>
       )}
       <p className="mt-1 text-ink/70">
@@ -158,21 +163,23 @@ export default function LobbyCard({ state, busy, onStart, onKick }: Props) {
                   <button
                     type="button"
                     className="text-xs font-bold text-lapis underline underline-offset-4"
+                    disabled={!!world}
                     onClick={() => setPicked(null)}
                   >
                     انتخاب همه
                   </button>
                 </legend>
                 <div className="flex flex-wrap justify-center gap-2">
-                  {allCats.map((c) => {
-                    const on = selected.includes(c.name)
+                  {normalCats.map((c) => {
+                    const on = !world && selected.includes(c.name)
                     return (
                       <button
                         key={c.name}
                         type="button"
+                        disabled={!!world}
                         aria-pressed={on}
                         onClick={() => toggleCat(c.name)}
-                        className={`rounded-full border-2 border-ink px-3 py-1 text-sm font-black transition ${
+                        className={`rounded-full border-2 border-ink px-3 py-1 text-sm font-black transition disabled:opacity-40 ${
                           on ? 'bg-firuze text-ink shadow-chunk-sm' : 'bg-white text-ink/60 hover:bg-firuze-soft'
                         }`}
                       >
@@ -182,14 +189,35 @@ export default function LobbyCard({ state, busy, onStart, onKick }: Props) {
                     )
                   })}
                 </div>
-                <p className="mt-1.5 text-xs text-ink/60">{toFa(chosenWords)} کلمه در دسته‌های انتخابی</p>
+                <p className="mt-1.5 text-xs text-ink/60">{toFa(world ? (allCats.find((c) => c.name === world)?.count ?? 0) : chosenWords)} کلمه در دسته‌های انتخابی</p>
+                <h3 className="mb-1.5 mt-4 text-sm font-black">دسته‌بندی‌های ویژه</h3>
+                <div className="grid gap-2 sm:grid-cols-3">
+                  {Object.entries(WORLDS).map(([name, w]) => (
+                    <button
+                      key={name}
+                      type="button"
+                      aria-pressed={world === name}
+                      onClick={() => world !== name && setAsking(name)}
+                      className={`world-card world-${w.key} ${world && world !== name ? 'opacity-40' : ''}`}
+                    >
+                      <span className="block text-3xl">{w.icon}</span>
+                      {world === name ? '✓ ' : ''}
+                      {name}
+                    </button>
+                  ))}
+                </div>
+                {world && (
+                  <button type="button" className="mt-2 text-sm font-bold text-lapis underline" onClick={() => setWorld(null)}>
+                    برگشت به دسته‌های معمولی
+                  </button>
+                )}
               </fieldset>
             )}
 
             <button
               className="btn-primary w-full py-4 text-xl sm:w-auto sm:px-12"
               disabled={!enough || busy}
-              onClick={() => onStart(cycles, picked ?? [])}
+              onClick={() => onStart(cycles, world ? [world] : (picked ?? []))}
             >
               {busy ? 'در حال شروع…' : over ? 'شروع بازی تازه' : 'شروع بازی'}
             </button>
@@ -202,6 +230,18 @@ export default function LobbyCard({ state, busy, onStart, onKick }: Props) {
           </p>
         )}
       </div>
+      {asking && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/60 p-4" role="dialog" aria-modal="true">
+          <div className="card max-w-sm p-5">
+            <h3 className="text-lg font-black">{asking}</h3>
+            <p className="my-3 text-sm">با انتخاب این دنیا، همه‌ی دسته‌بندی‌های معمولی و دو دنیای ویژه‌ی دیگر غیرفعال می‌شوند.</p>
+            <div className="flex justify-center gap-2">
+              <button type="button" className="btn-primary" onClick={() => { setWorld(asking); setAsking(null) }}>بله، قبول دارم</button>
+              <button type="button" className="btn-plain" onClick={() => setAsking(null)}>نه، انصراف</button>
+            </div>
+          </div>
+        </div>
+      )}
       {over && (
         <div className="mt-6 text-start">
           <SupportLink />

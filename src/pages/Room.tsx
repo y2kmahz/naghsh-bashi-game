@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import Logo from '../components/Logo'
 import NicknameField from '../components/NicknameField'
+import { useWorld } from '../lib/worlds'
 import { reportInk, useBot } from '../hooks/useBot'
 import DrawingBoard, { type BoardHandle, type Tool } from '../components/DrawingBoard'
 import Toolbar, { PALETTE } from '../components/Toolbar'
@@ -123,6 +124,7 @@ export default function Room() {
   const deadlineIso = round ? (round.status === 'choosing' ? round.choose_deadline : round.ends_at) : null
   const secondsLeft = deadlineIso ? Math.max(0, Math.ceil((Date.parse(deadlineIso) - serverNow) / 1000)) : 0
   const roundKey = state && round ? `${state.room.code}-${round.number}` : ''
+  useWorld(state?.room.categories[0], state?.room.status)
   const botArt = useBot(state?.room.is_public ? state.room.code : '', roundKey)
 
   // وقتی زمان تمام شد، سریع وضعیت را از سرور می‌گیریم

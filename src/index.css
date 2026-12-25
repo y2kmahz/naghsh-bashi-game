@@ -84,3 +84,26 @@
     animation: none;
   }
 }
+
+/* دنیاهای ویژه: فقط وقتی فعال‌اند که اتاق یکی از آن‌ها را انتخاب کرده باشد */
+.world-card { @apply rounded-xl border-2 border-ink p-3 text-sm font-black shadow-chunk-sm transition; }
+.world-magic { background: linear-gradient(160deg, #2b1b52, #5a3a8c); color: #ffe9a8; }
+.world-blocks { background: linear-gradient(#6cbf4b 0 30%, #8a5a33 30%); color: #fff; text-shadow: 2px 2px 0 #3a2413; border-radius: 0 !important; }
+.world-heroes { background: linear-gradient(135deg, #c8102e 55%, #14306b 55%); color: #fff; text-shadow: 1px 1px 2px #000; }
+.card.room-world { border-width: 4px; }
+
+body[data-world='magic'] { background: radial-gradient(#8a6bc4 1.5px, transparent 2px) 0 0 / 34px 34px, linear-gradient(#e8ddff, #cbb8f0); animation: twinkle 14s linear infinite; }
+body[data-world='magic'] .card { background: #fbf3dc; border-color: #4a2d7a; box-shadow: 0 0 22px #8d5fd3aa; }
+body[data-world='magic'] .btn-primary, body[data-world='magic'] .btn-lapis { background: #5a3a8c; color: #ffe9a8; }
+
+body[data-world='blocks'] { background: conic-gradient(#00000010 25%, transparent 0 50%, #00000010 0 75%, transparent 0) 0 0 / 32px 32px, linear-gradient(#a9dcff 0 65%, #7cc25a 65% 75%, #a8774a 75%); background-attachment: fixed; }
+body[data-world='blocks'] .card, body[data-world='blocks'] .btn, body[data-world='blocks'] [class*='rounded'] { border-radius: 0 !important; }
+body[data-world='blocks'] .card { background: #f1f0e8; border: 4px solid #4b3320; box-shadow: 8px 8px 0 #0005; }
+body[data-world='blocks'] .btn-primary, body[data-world='blocks'] .btn-lapis { background: #4e9a2f; color: #fff; }
+
+body[data-world='heroes'] { background: radial-gradient(#c8102e40 2px, transparent 3px) 0 0 / 16px 16px, linear-gradient(135deg, #ffd9d9, #cfdcff); animation: twinkle 20s linear infinite; }
+body[data-world='heroes'] .card { background: #fffdf7; border: 4px solid #14306b; box-shadow: 8px 8px 0 #c8102e; }
+body[data-world='heroes'] .btn-primary, body[data-world='heroes'] .btn-lapis { background: #c8102e; color: #fff; }
+
+@keyframes twinkle { to { background-position: 340px 340px, 0 0; } }
+@media (prefers-reduced-motion: reduce) { body[data-world] { animation: none !important; } }
