@@ -75,7 +75,7 @@ export default function GuessPanel({ guesses, lastResult, canGuess, isPainter, s
         <form onSubmit={submit} className="flex gap-2">
           <input
             className="field min-w-0 flex-1"
-            placeholder="حدست را بنویس…"
+            placeholder={isPainter ? 'برای بقیه پیام بنویس…' : 'حدست را بنویس…'}
             aria-label="حدس"
             maxLength={60}
             autoComplete="off"

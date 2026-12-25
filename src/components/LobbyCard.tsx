@@ -191,16 +191,17 @@ export default function LobbyCard({ state, busy, onStart, onKick }: Props) {
                 </div>
                 <p className="mt-1.5 text-xs text-ink/60">{toFa(world ? (allCats.find((c) => c.name === world)?.count ?? 0) : chosenWords)} کلمه در دسته‌های انتخابی</p>
                 <h3 className="mb-1.5 mt-4 text-sm font-black">دسته‌بندی‌های ویژه</h3>
-                <div className="grid gap-2 sm:grid-cols-3">
-                  {Object.entries(WORLDS).map(([name, w]) => (
+                <div className="flex flex-wrap justify-center gap-2">
+                  {WORLDS.map((name) => (
                     <button
                       key={name}
                       type="button"
                       aria-pressed={world === name}
                       onClick={() => world !== name && setAsking(name)}
-                      className={`world-card world-${w.key} ${world && world !== name ? 'opacity-40' : ''}`}
+                      className={`rounded-full border-2 border-ink px-3 py-1 text-sm font-black transition ${
+                        world === name ? 'bg-firuze text-ink shadow-chunk-sm' : `bg-white text-ink/60 hover:bg-firuze-soft ${world ? 'opacity-40' : ''}`
+                      }`}
                     >
-                      <span className="block text-3xl">{w.icon}</span>
                       {world === name ? '✓ ' : ''}
                       {name}
                     </button>

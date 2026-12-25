@@ -1,8 +1,9 @@
+import { getToken } from '../lib/identity'
+import { supabase } from '../lib/supabase'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import Logo from '../components/Logo'
 import NicknameField from '../components/NicknameField'
-import { useWorld } from '../lib/worlds'
 import { reportInk, useBot } from '../hooks/useBot'
 import DrawingBoard, { type BoardHandle, type Tool } from '../components/DrawingBoard'
 import Toolbar, { PALETTE } from '../components/Toolbar'
@@ -124,7 +125,6 @@ export default function Room() {
   const deadlineIso = round ? (round.status === 'choosing' ? round.choose_deadline : round.ends_at) : null
   const secondsLeft = deadlineIso ? Math.max(0, Math.ceil((Date.parse(deadlineIso) - serverNow) / 1000)) : 0
   const roundKey = state && round ? `${state.room.code}-${round.number}` : ''
-  useWorld(state?.room.categories[0], state?.room.status)
   const botArt = useBot(state?.room.is_public ? state.room.code : '', roundKey)
 
   // وقتی زمان تمام شد، سریع وضعیت را از سرور می‌گیریم
@@ -198,6 +198,16 @@ export default function Room() {
     } finally {
       setPicking(false)
     }
+  }
+
+  // پیام نقاش برای بقیه
+  const chat = async (text: string): Promise<string | null> => {
+    const { data, error } = await supabase!.rpc('painter_chat', { p_code: code, p_token: getToken(), p_text: text })
+    if (error) return 'ارسال نشد'
+    if (!data.ok) return 'کلمه را در پیام ننویس!'
+    send('ping')
+    await refresh()
+    return null
   }
 
   const guess = async (text: string): Promise<string | null> => {
@@ -427,10 +437,10 @@ export default function Room() {
           <GuessPanel
             guesses={state.guesses}
             lastResult={state.last_result}
-            canGuess={!isPainter && round.status === 'drawing' && !round.me_guessed}
+            canGuess={round.status === 'drawing' && (isPainter || !round.me_guessed)}
             solved={round.me_guessed}
             isPainter={isPainter}
-            onGuess={guess}
+            onGuess={isPainter ? chat : guess}
           />
         </div>
       )}
