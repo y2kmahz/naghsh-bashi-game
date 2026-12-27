@@ -8,7 +8,7 @@ const SEEN = 'cat-closed'
 
 function wasClosed() {
   try {
-    return sessionStorage.getItem(SEEN) === '1'
+    return localStorage.getItem(SEEN) === '1'
   } catch {
     return false
   }
@@ -23,7 +23,10 @@ export default function Mascot() {
   useEffect(() => {
     setOpen(false)
     if (pathname !== '/' || wasClosed()) return
-    const timer = window.setTimeout(() => setOpen(true), 2500)
+    // ۱۰ ثانیه بعد؛ اگر کاربر قبلاً بسته باشد دیگر خودش باز نمی‌شود
+    const timer = window.setTimeout(() => {
+      if (!wasClosed()) setOpen(true)
+    }, 10_000)
     return () => window.clearTimeout(timer)
   }, [pathname])
 
@@ -32,7 +35,7 @@ export default function Mascot() {
   const close = () => {
     setOpen(false)
     try {
-      sessionStorage.setItem(SEEN, '1')
+      localStorage.setItem(SEEN, '1')
     } catch {
       // حافظه‌ی مرورگر در دسترس نیست
     }

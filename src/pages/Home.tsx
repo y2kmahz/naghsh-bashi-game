@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Logo from '../components/Logo'
 import HeroCanvas from '../components/HeroCanvas'
+import FeedbackBox from '../components/FeedbackBox'
 import NicknameField from '../components/NicknameField'
 import CreateRoomDialog from '../components/CreateRoomDialog'
 import RoomCodeForm from '../components/RoomCodeForm'
@@ -344,6 +345,8 @@ export default function Home() {
           </div>
         </div>
       )}
+
+      <FeedbackBox />
 
       {showCreate && (
         <CreateRoomDialog busy={creating} error={createError} onClose={() => setShowCreate(false)} onCreate={createRoom} />

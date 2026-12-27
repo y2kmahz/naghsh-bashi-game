@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import Logo from '../components/Logo'
 import { toFa } from '../lib/persian'
 
-type View = 'dashboard' | 'players' | 'rooms' | 'games' | 'drawings' | 'player' | 'room' | 'game'
+type View = 'dashboard' | 'players' | 'rooms' | 'games' | 'drawings' | 'feedback' | 'player' | 'room' | 'game'
 type Go = (view: View, id?: string) => void
 type Kind = 'player' | 'room' | 'game'
 
@@ -13,7 +13,7 @@ const CONFIRM: Record<Kind, string> = {
   game: 'این بازی و نقاشی‌هایش حذف شود؟',
 }
 
-const TABS: [View, string][] = [['dashboard', '🏠 خانه'], ['rooms', '🚪 اتاق‌ها'], ['games', '🎮 بازی‌ها'], ['players', '👤 بازیکنان'], ['drawings', '🎨 نقاشی‌ها']]
+const TABS: [View, string][] = [['dashboard', '🏠 خانه'], ['rooms', '🚪 اتاق‌ها'], ['games', '🎮 بازی‌ها'], ['players', '👤 بازیکنان'], ['drawings', '🎨 نقاشی‌ها'], ['feedback', '📮 پیام‌ها']]
 const STATUS: Record<string, string> = { playing: 'در حال بازی', waiting: 'منتظر شروع', closed: 'بسته شده', completed: 'کامل', aborted: 'نیمه‌تمام' }
 const FILTERS: Partial<Record<View, [string, string][]>> = {
   dashboard: [['day', 'روزانه'], ['week', 'هفتگی'], ['month', 'ماهانه']],
@@ -150,7 +150,7 @@ export default function Admin() {
       )}
 
       {error && <p role="alert" className="mb-3 rounded-lg bg-anar-soft px-3 py-2 font-bold text-anar">{error}</p>}
-      {!data ? <div className="card p-6 text-center">در حال بارگذاری…</div> : <Body query={new URLSearchParams({ view, id, q, status, from, to, page: String(page) }).toString()} reload={() => void load()} view={view} setPeriod={setStatus} period={status} data={data} go={go} remove={remove} removeRecord={removeRecord} />}
+      {view === 'feedback' ? <Inbox /> : !data ? <div className="card p-6 text-center">در حال بارگذاری…</div> : <Body query={new URLSearchParams({ view, id, q, status, from, to, page: String(page) }).toString()} reload={() => void load()} view={view} setPeriod={setStatus} period={status} data={data} go={go} remove={remove} removeRecord={removeRecord} />}
 
       {isList && data && (
         <div className="mt-4 flex justify-center gap-2">
@@ -312,6 +312,38 @@ function Drawings({ data, remove, query, reload }: { data: any[]; remove: (id: s
           </figure>
         ))}
       </div>
+    </>
+  )
+}
+
+function Inbox() {
+  const [items, setItems] = useState<any[] | null>(null)
+  const [drafts, setDrafts] = useState<Record<string, string>>({})
+
+  const call = async (body?: object) => {
+    const res = await fetch('/api/admin/feedback', body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : undefined).catch(() => null)
+    if (res?.ok) setItems(await res.json())
+    else window.alert('صندوق پیام در دسترس نیست.')
+  }
+  useEffect(() => { void call() }, [])
+
+  if (!items) return <div className="card p-6 text-center">در حال بارگذاری…</div>
+  if (!items.length) return <Empty />
+  return (
+    <>
+      {items.map((m) => (
+        <div key={m.id} className="card mb-3 space-y-2 p-3">
+          <p className="text-sm"><b>👤 {m.nickname}</b> · {when(m.created_at)} {!m.reply && <span className="rounded-full bg-firuze/20 px-2 text-xs">بی‌جواب</span>}</p>
+          <p className="whitespace-pre-wrap break-words">{m.message}</p>
+          <textarea className="field w-full" placeholder="جواب تو…" maxLength={1000} value={drafts[m.id] ?? m.reply ?? ''} onChange={(e) => setDrafts({ ...drafts, [m.id]: e.target.value })} />
+          <div className="flex justify-between">
+            <button className="btn-lapis px-3 py-1 text-sm" disabled={!drafts[m.id]?.trim()} onClick={() => void call({ id: m.id, reply: drafts[m.id] })}>
+              {m.reply ? 'ویرایش جواب' : 'ارسال جواب'}
+            </button>
+            <button className="btn-danger px-3 py-1 text-sm" onClick={() => window.confirm('این پیام حذف شود؟') && void call({ id: m.id, remove: true })}>حذف</button>
+          </div>
+        </div>
+      ))}
     </>
   )
 }

@@ -194,6 +194,13 @@ async function route(req: Request, env: Env, url: URL): Promise<Response> {
     }
     return json(await rpc(env, 'demo_flags', {}))
   }
+  // صندوق پیام‌ها
+  if (p === '/api/admin/feedback') {
+    if (req.method !== 'POST') return json(await rpc(env, 'admin_feedback', {}))
+    const b = (await req.json().catch(() => null)) as { id?: string; reply?: string; remove?: boolean } | null
+    if (!b?.id || !UUID.test(b.id)) return json({ error: 'bad' }, 400)
+    return json(await rpc(env, 'admin_feedback', { p_id: b.id, p_reply: String(b.reply ?? ''), p_delete: b.remove === true }))
+  }
   const del = p.match(/^\/api\/admin\/(game|room|player)\/([^/]+)$/)
   if (del && req.method === 'DELETE') return remove(env, del[1], del[2])
   if (p === '/api/admin/data' && req.method === 'GET') {
