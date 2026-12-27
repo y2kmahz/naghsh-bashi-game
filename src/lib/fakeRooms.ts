@@ -77,6 +77,12 @@ function privateRoom(slot: 1 | 2, now: number): PublicRoom | null {
   }
 }
 
+// مدیر می‌تواند هر دسته را جدا خاموش کند
+export async function addFakeRooms(real: PublicRoom[]): Promise<PublicRoom[]> {
+  const { data } = await supabase!.rpc('demo_flags')
+  return withFakeRooms(real).filter((r) => !r.id.startsWith('f-') || (r.is_public ? data?.bots : data?.private_demo) !== false)
+}
+
 export function withFakeRooms(real: PublicRoom[], now = Date.now()): PublicRoom[] {
   const list = [...real]
   const names = new Set(real.map((r) => r.name))

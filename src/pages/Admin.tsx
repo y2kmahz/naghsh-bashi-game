@@ -150,7 +150,7 @@ export default function Admin() {
       )}
 
       {error && <p role="alert" className="mb-3 rounded-lg bg-anar-soft px-3 py-2 font-bold text-anar">{error}</p>}
-      {!data ? <div className="card p-6 text-center">در حال بارگذاری…</div> : <Body view={view} setPeriod={setStatus} period={status} data={data} go={go} remove={remove} removeRecord={removeRecord} />}
+      {!data ? <div className="card p-6 text-center">در حال بارگذاری…</div> : <Body query={new URLSearchParams({ view, id, q, status, from, to, page: String(page) }).toString()} reload={() => void load()} view={view} setPeriod={setStatus} period={status} data={data} go={go} remove={remove} removeRecord={removeRecord} />}
 
       {isList && data && (
         <div className="mt-4 flex justify-center gap-2">
@@ -198,9 +198,127 @@ function Row({ icon, title, sub, badge, open, del }: { icon: string; title: Reac
   )
 }
 
-type BodyProps = { view: View; period: string; setPeriod: (v: string) => void; data: any; go: Go; remove: (id: string) => void; removeRecord: (kind: Kind, id: string) => void }
+function Chart({ title, bars }: { title: string; bars: { label: string; count: number }[] }) {
+  const max = Math.max(1, ...bars.map((c) => c.count))
+  return (
+    <>
+      <h3 className="mb-1 mt-4 font-black">{title}</h3>
+      <div className="card flex h-44 items-end gap-1 overflow-x-auto p-3">
+        {bars.map((c) => (
+          <div key={c.label} className="flex h-full w-16 shrink-0 flex-col items-center justify-end text-xs">
+            <span>{n(c.count)}</span>
+            <div className="w-8 rounded-t border-2 border-ink bg-firuze" style={{ height: `${(c.count / max) * 70}%` }} />
+            <span>{c.label}</span>
+          </div>
+        ))}
+      </div>
+    </>
+  )
+}
 
-function Body({ view, period, setPeriod, data, go, remove, removeRecord }: BodyProps) {
+function Switches() {
+  const [flags, setFlags] = useState<Record<string, boolean> | null>(null)
+  const call = async (init?: RequestInit) => {
+    const res = await fetch('/api/admin/settings', init).catch(() => null)
+    if (res?.ok) setFlags(await res.json())
+    else window.alert('تنظیمات در دسترس نیست.')
+  }
+  useEffect(() => { void call() }, [])
+  if (!flags) return null
+  return (
+    <div className="card mt-6 space-y-2 p-3">
+      {([['bots', 'ربات‌ها و اتاق‌های عمومی نمایشی'], ['private_demo', 'اتاق‌های خصوصی نمایشی']] as const).map(([key, label]) => (
+        <div key={key} className="flex items-center justify-between gap-3">
+          <span className="text-sm font-bold">{label}: {flags[key] ? '🟢 روشن' : '🔴 خاموش'}</span>
+          <button
+            className={`${flags[key] ? 'btn-danger' : 'btn-lapis'} px-3 py-1 text-sm`}
+            onClick={() => void call({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key, on: !flags[key] }) })}
+          >
+            {flags[key] ? 'خاموش کن' : 'روشن کن'}
+          </button>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function Drawings({ data, remove, query, reload }: { data: any[]; remove: (id: string) => void; query: string; reload: () => void }) {
+  const [picked, setPicked] = useState<Set<string>>(new Set())
+  const [busy, setBusy] = useState('')
+  // با تغییر جست‌وجو یا فیلتر، انتخاب‌ها پاک می‌شوند
+  const filter = query.replace(/&page=\d+/, '')
+  useEffect(() => setPicked(new Set()), [filter])
+
+  const toggle = (id: string) => {
+    const next = new Set(picked)
+    if (!next.delete(id)) next.add(id)
+    setPicked(next)
+  }
+
+  const selectAll = async () => {
+    setBusy('در حال انتخاب…')
+    const ids: string[] = []
+    for (let page = 0; ; page++) {
+      const res = await fetch(`/api/admin/data?${filter}&page=${page}`).catch(() => null)
+      if (!res?.ok) { window.alert('انتخاب همه کامل نشد.'); break }
+      const rows = (await res.json()) as { id: string }[]
+      ids.push(...rows.map((r) => r.id))
+      if (rows.length < 50) break
+    }
+    setPicked(new Set(ids))
+    setBusy('')
+  }
+
+  const removePicked = async () => {
+    if (!window.confirm(`${toFa(picked.size)} نقاشی برای همیشه حذف شود؟`)) return
+    const left = new Set(picked)
+    let done = 0
+    for (const id of picked) {
+      setBusy(`در حال حذف ${toFa(++done)} از ${toFa(picked.size)}…`)
+      const res = await fetch(src(id), { method: 'DELETE' }).catch(() => null)
+      if (res?.ok || res?.status === 404) left.delete(id)
+    }
+    setPicked(left)
+    setBusy('')
+    if (left.size) window.alert(`${toFa(left.size)} نقاشی حذف نشد.`)
+    reload()
+  }
+
+  return (
+    <>
+      <div className="card sticky top-2 z-10 mb-3 flex flex-wrap items-center gap-2 p-3">
+        <button className="btn-plain px-3 py-2 text-sm" disabled={!!busy} onClick={() => void selectAll()}>☑️ انتخاب همه</button>
+        {picked.size > 0 && (
+          <>
+            <button className="btn-plain px-3 py-2 text-sm" disabled={!!busy} onClick={() => setPicked(new Set())}>لغو انتخاب</button>
+            <button className="btn-danger px-3 py-2 text-sm" disabled={!!busy} onClick={() => void removePicked()}>🗑️ حذف {toFa(picked.size)} نقاشی</button>
+          </>
+        )}
+        {busy && <span className="text-sm font-bold">{busy}</span>}
+      </div>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {data.map((d: any) => (
+          <figure key={d.id} className={`card flex cursor-pointer flex-col gap-2 p-2 ${picked.has(d.id) ? 'ring-4 ring-lapis' : ''}`} onClick={() => !busy && toggle(d.id)}>
+            <img src={src(d.id)} alt={d.word ?? 'نقاشی'} loading="lazy" className="aspect-[4/3] w-full rounded-xl border-2 border-ink" />
+            <figcaption className="text-xs leading-6">
+              <input type="checkbox" className="me-2 h-5 w-5 align-middle" checked={picked.has(d.id)} readOnly />
+              <b>«{d.word ?? '—'}»</b> · {d.painter ?? '—'}<br />
+              اتاق {toFa(d.code)} · {when(d.created_at)} · {size(d.size_bytes)}
+            </figcaption>
+            <div className="flex justify-between text-xs">
+              <a className="font-bold text-lapis underline" href={src(d.id)} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>بزرگ‌نمایی</a>
+              <button className="font-bold text-anar" onClick={(e) => { e.stopPropagation(); remove(d.id) }}>حذف</button>
+            </div>
+          </figure>
+        ))}
+      </div>
+    </>
+  )
+}
+
+type BodyProps = { query: string; reload: () => void; view: View; period: string; setPeriod: (v: string) => void; data: any; go: Go; remove: (id: string) => void; removeRecord: (kind: Kind, id: string) => void }
+
+function Body({ query, reload, view, period, setPeriod, data, go, remove, removeRecord }: BodyProps) {
   const gameRow = (g: any, canDelete = false) => (
     <Row key={g.id} icon="🎮" badge={STATUS[g.status]} title={g.code ? `بازی در اتاق ${toFa(g.code)}` : `بازی ${when(g.started_at)}`}
       sub={<>{g.players ? `👥 ${g.players.join('، ')}` : g.score !== undefined ? `امتیاز او: ${n(g.score)}` : ''}{g.code && <> · {when(g.started_at)}</>}</>}
@@ -215,8 +333,6 @@ function Body({ view, period, setPeriod, data, go, remove, removeRecord }: BodyP
 
   if (view === 'dashboard') {
     const s = data.stats
-    const bars = group(data.chart, period)
-    const max = Math.max(1, ...bars.map((c) => c.count))
     return (
       <>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -233,17 +349,11 @@ function Body({ view, period, setPeriod, data, go, remove, removeRecord }: BodyP
         </div>
         <Title>آخرین بازی‌ها</Title>
         {data.recent.length ? data.recent.map((g: any) => gameRow(g)) : <Empty />}
-        <Title>تعداد بازی‌ها</Title>
+        <Switches />
+        <h2 className="mb-2 mt-6 text-lg font-black">نمودارها</h2>
         <Chips options={FILTERS.dashboard!} value={period || 'day'} onChange={setPeriod} />
-        <div className="card mt-2 flex h-44 items-end gap-1 overflow-x-auto p-3">
-          {bars.map((c) => (
-            <div key={c.label} className="flex h-full w-16 shrink-0 flex-col items-center justify-end text-xs">
-              <span>{n(c.count)}</span>
-              <div className="w-8 rounded-t border-2 border-ink bg-firuze" style={{ height: `${(c.count / max) * 70}%` }} />
-              <span>{c.label}</span>
-            </div>
-          ))}
-        </div>
+        <Chart title="تعداد بازی‌ها" bars={group(data.chart, period)} />
+        <Chart title="کاربران جدید (بدون ربات)" bars={group(data.users ?? [], period)} />
       </>
     )
   }
@@ -263,25 +373,7 @@ function Body({ view, period, setPeriod, data, go, remove, removeRecord }: BodyP
         open={() => go('player', p.id)} del={() => removeRecord('player', p.id)} />
     )) : <Empty />
 
-  if (view === 'drawings') {
-    if (!data.length) return <Empty />
-    return (
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {data.map((d: any) => (
-          <figure key={d.id} className="card flex flex-col gap-2 p-3">
-            <a href={src(d.id)} target="_blank" rel="noreferrer">
-              <img src={src(d.id)} alt={d.word ?? 'نقاشی'} loading="lazy" className="aspect-[4/3] w-full rounded-xl border-2 border-ink" />
-            </a>
-            <figcaption className="text-sm leading-7">
-              <b>«{d.word ?? '—'}»</b> کشیده‌ی {d.painter ?? '—'}<br />
-              اتاق {toFa(d.code)} · {when(d.created_at)} · {size(d.size_bytes)}
-            </figcaption>
-            <button className="btn-danger py-2 text-sm" onClick={() => remove(d.id)}>🗑️ حذف نقاشی</button>
-          </figure>
-        ))}
-      </div>
-    )
-  }
+  if (view === 'drawings') return data.length ? <Drawings data={data} remove={remove} query={query} reload={reload} /> : <Empty />
 
   if (view === 'player') {
     const p = data.performance

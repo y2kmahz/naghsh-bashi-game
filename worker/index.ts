@@ -185,6 +185,15 @@ async function route(req: Request, env: Env, url: URL): Promise<Response> {
   if (p === '/api/admin/logout' && req.method === 'POST') return json({ ok: true }, 200, { 'Set-Cookie': cookie('', 0) })
   if (p.startsWith('/api/admin/drawing/') && (req.method === 'GET' || req.method === 'DELETE'))
     return drawing(req, env, p.slice('/api/admin/drawing/'.length))
+  // کلیدهای ربات و اتاق نمایشی
+  if (p === '/api/admin/settings') {
+    if (req.method === 'POST') {
+      const b = (await req.json().catch(() => null)) as { key?: string; on?: boolean } | null
+      if (!b || !['bots', 'private_demo'].includes(b.key ?? '') || typeof b.on !== 'boolean') return json({ error: 'bad' }, 400)
+      await rpc(env, 'admin_set', { p_key: b.key, p_on: b.on })
+    }
+    return json(await rpc(env, 'demo_flags', {}))
+  }
   const del = p.match(/^\/api\/admin\/(game|room|player)\/([^/]+)$/)
   if (del && req.method === 'DELETE') return remove(env, del[1], del[2])
   if (p === '/api/admin/data' && req.method === 'GET') {

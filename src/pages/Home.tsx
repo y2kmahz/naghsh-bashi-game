@@ -11,7 +11,7 @@ import { api, ApiError } from '../lib/api'
 import { getNickname, setNickname, validNickname } from '../lib/identity'
 import { copyText, extractRoomCode, formatCode, inviteLink, toFa } from '../lib/persian'
 import { tryAdminLogin } from '../lib/worker'
-import { openFakeRoom, withFakeRooms } from '../lib/fakeRooms'
+import { addFakeRooms, openFakeRoom } from '../lib/fakeRooms'
 import type { PublicRoom } from '../lib/types'
 
 export default function Home() {
@@ -33,7 +33,7 @@ export default function Home() {
 
   const loadRooms = useCallback(async () => {
     try {
-      setRooms(withFakeRooms(await api.listRooms()))
+      setRooms(await addFakeRooms(await api.listRooms()))
       setRoomsError(false)
     } catch {
       setRoomsError(true)
