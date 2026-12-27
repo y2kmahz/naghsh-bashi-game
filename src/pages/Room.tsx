@@ -200,6 +200,14 @@ export default function Room() {
     }
   }
 
+  // کلمه‌ی دلخواه نقاش
+  const pickCustom = async (word: string) => {
+    const { data, error } = await supabase!.rpc('choose_custom', { p_code: code, p_token: getToken(), p_word: word })
+    if (error || !data.ok) return window.alert('این کلمه قبول نشد. فقط حروف و عدد، بین ۲ تا ۳۰ کاراکتر.')
+    send('ping')
+    await refresh()
+  }
+
   // پیام نقاش برای بقیه
   const chat = async (text: string): Promise<string | null> => {
     const { data, error } = await supabase!.rpc('painter_chat', { p_code: code, p_token: getToken(), p_text: text })
@@ -408,7 +416,8 @@ export default function Room() {
               send={send}
             >
               {round.status === 'choosing' && isPainter && round.candidates && (
-                <WordPicker words={round.candidates} secondsLeft={secondsLeft} busy={picking} onPick={(w) => void pickWord(w)} />
+                <WordPicker words={round.candidates} secondsLeft={secondsLeft} busy={picking} onPick={(w) => void pickWord(w)}
+                  onCustom={state.room.allow_custom ? (w) => void pickCustom(w) : undefined} />
               )}
               {round.status === 'choosing' && !isPainter && (
                 <div className="absolute inset-0 z-10 flex items-center justify-center bg-white/85 p-4 text-center">

@@ -5,6 +5,8 @@ import type { RoomState, WordCategory } from '../lib/types'
 import SupportLink from './SupportLink'
 import KickButton from './KickButton'
 import { isWorld, WORLDS } from '../lib/worlds'
+import { getToken } from '../lib/identity'
+import { supabase } from '../lib/supabase'
 import { useToast } from './Toast'
 
 type Props = {
@@ -27,6 +29,7 @@ export default function LobbyCard({ state, busy, onStart, onKick }: Props) {
   // دنیای ویژه جدا نگه داشته می‌شود تا انتخاب‌های معمولی دست نخورند
   const [world, setWorld] = useState<string | null>(() => room.categories.find(isWorld) ?? null)
   const [asking, setAsking] = useState<string | null>(null)
+  const [custom, setCustom] = useState(Boolean(room.allow_custom))
   const normalCats = allCats.filter((c) => !isWorld(c.name))
   useEffect(() => {
     if (!isHost) return
@@ -213,6 +216,20 @@ export default function LobbyCard({ state, busy, onStart, onKick }: Props) {
                   </button>
                 )}
               </fieldset>
+              <label className="mt-3 flex items-center justify-center gap-2 text-sm font-black">
+                <input
+                  type="checkbox"
+                  className="h-5 w-5"
+                  checked={custom}
+                  onChange={(e) => {
+                    setCustom(e.target.checked)
+                    void supabase!.rpc('set_custom', { p_code: room.code, p_token: getToken(), p_on: e.target.checked }).then(({ error }) => {
+                      if (error) setCustom(!e.target.checked)
+                    })
+                  }}
+                />
+                ✏️ نقاش بتواند کلمه‌ی خودش را بنویسد و بکشد
+              </label>
             )}
 
             <button

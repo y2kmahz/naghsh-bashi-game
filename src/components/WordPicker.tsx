@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { toFa } from '../lib/persian'
 
 type Props = {
@@ -5,9 +6,11 @@ type Props = {
   secondsLeft: number
   busy: boolean
   onPick: (w: string) => void
+  onCustom?: (w: string) => void
 }
 
-export default function WordPicker({ words, secondsLeft, busy, onPick }: Props) {
+export default function WordPicker({ words, secondsLeft, busy, onPick, onCustom }: Props) {
+  const [own, setOwn] = useState('')
   return (
     <div className="absolute inset-0 z-10 flex items-center justify-center bg-ink/70 p-3 sm:p-6">
       <div className="card pop-in max-h-full w-full max-w-lg overflow-auto p-4 sm:p-5">
@@ -25,6 +28,14 @@ export default function WordPicker({ words, secondsLeft, busy, onPick }: Props) 
             </button>
           ))}
         </div>
+        {onCustom && (
+          <div className="mt-3 flex gap-2">
+            <input className="field min-w-0 flex-1" placeholder="یا کلمه‌ی خودت را بنویس…" maxLength={30} value={own} onChange={(e) => setOwn(e.target.value)} />
+            <button className="btn-primary" disabled={busy || own.trim().length < 2} onClick={() => onCustom(own.trim())}>
+              بکش
+            </button>
+          </div>
+        )}
       </div>
     </div>
   )

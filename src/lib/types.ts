@@ -71,6 +71,7 @@ export type RoomState = {
     game_over: boolean
     rounds_total: number
     categories: string[]
+    allow_custom?: boolean
   }
   me: { id: string; nickname: string; score: number; is_host: boolean }
   players: PlayerInfo[]
