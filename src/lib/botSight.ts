@@ -17,8 +17,12 @@ const load = () =>
 export async function reportSight(code: string, strokes: StrokeData[], background: string) {
   try {
     const img = rasterize(strokes, background)
-    if (!img) return
-    const labels = predict(await load(), img).slice(0, 8).filter((x) => x.p >= 0.04).map((x) => x.label)
+    let labels: string[] = [] // تخته‌ی خالی: برداشت قبلی هم پاک می‌شود
+    if (img) {
+      const found = predict(await load(), img).slice(0, 8).filter((x) => x.p >= 0.04)
+      labels = found.map((x) => x.label)
+      if (found.length && found[0].p < 0.3) labels.unshift('') // مطمئن نیست، پس جواب درست حساب نمی‌شود
+    }
     await supabase!.rpc('bot_see', { p_code: code, p_token: getToken(), p_labels: labels })
   } catch {
     // خطای تشخیص نباید بازی را متوقف کند

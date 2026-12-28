@@ -61,7 +61,9 @@ export function planStrokes(art: string, seed: string, attempt = 1): Timed[] {
     time += duration + rnd(0.2, 1.3)
   }
 
-  const shapes = art.split(';')
+  // یک کلمه می‌تواند چند طرح داشته باشد (جدا با |)؛ هر دور یکی انتخاب می‌شود
+  const variants = art.split('|')
+  const shapes = variants[Math.floor(random(`${seed}-v`)() * variants.length)].split(';')
   if (retry) shapes.reverse()
   // تلاش سوم: اول شکل‌های بزرگ، و پررنگ‌کردنِ اولین شکل
   if (last) {

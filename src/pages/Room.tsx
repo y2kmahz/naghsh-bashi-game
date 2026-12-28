@@ -398,7 +398,6 @@ export default function Room() {
               }
               word={round.status === 'drawing' ? round.word : undefined}
               hint={!round.word && round.status === 'drawing' ? round.hint : null}
-              category={round.status === 'drawing' ? round.category : null}
             />
 
             <DrawingBoard
