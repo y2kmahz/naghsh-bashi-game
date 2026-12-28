@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import Mascot from './components/Mascot'
+import Emoji from './pages/Emoji'
 import Home from './pages/Home'
 import Room from './pages/Room'
 import { ToastProvider } from './components/Toast'
@@ -28,6 +29,7 @@ export default function App() {
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/room/:code" element={<Room />} />
+        <Route path="/emoji" element={<Emoji />} />
         <Route path="/admin" element={<Suspense fallback={null}><Admin /></Suspense>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

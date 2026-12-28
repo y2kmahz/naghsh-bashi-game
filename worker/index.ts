@@ -194,6 +194,20 @@ async function route(req: Request, env: Env, url: URL): Promise<Response> {
     }
     return json(await rpc(env, 'demo_flags', {}))
   }
+  // بازی حدس ایموجی
+  if (p === '/api/admin/emoji') {
+    if (req.method !== 'POST') return json(await rpc(env, 'admin_emoji', {}))
+    const b = (await req.json().catch(() => null)) as { action?: string; id?: string | null; emojis?: unknown; answers?: unknown; hint?: unknown } | null
+    if (!b || !['save', 'delete', 'up', 'down', 'kick'].includes(b.action ?? '') || (b.id ? !UUID.test(b.id) : b.action !== 'save'))
+      return json({ error: 'bad' }, 400)
+    return json(await rpc(env, 'admin_emoji', {
+      p_action: b.action,
+      p_id: b.id || null,
+      p_emojis: String(b.emojis ?? '').slice(0, 60),
+      p_answers: Array.isArray(b.answers) ? b.answers.slice(0, 10).map((a) => String(a).slice(0, 60)) : [],
+      p_hint: String(b.hint ?? '').slice(0, 120),
+    }))
+  }
   // صندوق پیام‌ها
   if (p === '/api/admin/feedback') {
     if (req.method !== 'POST') return json(await rpc(env, 'admin_feedback', {}))

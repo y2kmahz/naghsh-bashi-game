@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, Link } from 'react-router-dom'
 import Logo from '../components/Logo'
 import HeroCanvas from '../components/HeroCanvas'
 import FeedbackBox from '../components/FeedbackBox'
@@ -209,6 +209,14 @@ export default function Home() {
 
         <HeroCanvas />
       </section>
+
+      <Link to="/emoji" className="card mb-12 flex items-center justify-between gap-4 p-5">
+        <span>
+          <span className="block text-xl font-black">کسی آنلاین نیست؟ عب نداره بیا اینجا :)</span>
+          <span className="mt-1 block text-ink/75">تنهایی حدس ایموجی بازی کن و اسمت را ببر بالای تابلو.</span>
+        </span>
+        <span aria-hidden="true" className="text-4xl">🧩</span>
+      </Link>
 
       <section aria-labelledby="how-title" className="mb-12">
         <h2 id="how-title" className="mb-4 text-2xl font-black">
