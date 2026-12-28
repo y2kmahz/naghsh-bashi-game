@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import { toFa } from '../lib/persian'
 
-type Puzzle = { id: string; emojis: string; answers: string[]; hint: string | null }
+type Puzzle = { id: string; emojis: string; answers: string[]; hint: string | null; question: string }
 type Data = { puzzles: Puzzle[]; players: { id: string; nickname: string; solved: number }[] }
-const EMPTY = { id: '', emojis: '', answers: '', hint: '' }
+const EMPTY = { id: '', emojis: '', answers: '', hint: '', question: '' }
 
 export default function EmojiAdmin() {
   const [data, setData] = useState<Data | null>(null)
@@ -19,7 +19,7 @@ export default function EmojiAdmin() {
 
   const answers = draft.answers.split(/[،,\n]/).map((a) => a.trim()).filter(Boolean)
   const save = async () => {
-    if (await call({ action: 'save', id: draft.id || null, emojis: draft.emojis, answers, hint: draft.hint })) setDraft(EMPTY)
+    if (await call({ action: 'save', id: draft.id || null, emojis: draft.emojis, answers, hint: draft.hint, question: draft.question })) setDraft(EMPTY)
   }
 
   if (!data) return <div className="card p-6 text-center">در حال بارگذاری…</div>
@@ -27,6 +27,7 @@ export default function EmojiAdmin() {
     <>
       <div className="card mb-4 space-y-2 p-3">
         <b>{draft.id ? 'ویرایش مرحله' : 'مرحله‌ی جدید'}</b>
+        <input className="field w-full" placeholder="متن سؤال، مثلاً: اسم این فیلم چیه؟" maxLength={120} value={draft.question} onChange={(e) => setDraft({ ...draft, question: e.target.value })} />
         <input className="field w-full" placeholder="ایموجی‌ها" value={draft.emojis} onChange={(e) => setDraft({ ...draft, emojis: e.target.value })} />
         <input className="field w-full" placeholder="جواب‌های قابل قبول (با ویرگول جدا کن)" value={draft.answers} onChange={(e) => setDraft({ ...draft, answers: e.target.value })} />
         <input className="field w-full" placeholder="راهنمایی (اختیاری)" value={draft.hint} onChange={(e) => setDraft({ ...draft, hint: e.target.value })} />
@@ -39,11 +40,12 @@ export default function EmojiAdmin() {
         <div key={p.id} className="card mb-2 flex flex-wrap items-center gap-2 p-3">
           <div className="min-w-0 flex-1">
             <p><b>{toFa(i + 1)}.</b> {p.emojis}</p>
+            <p className="text-sm font-bold">{p.question}</p>
             <p className="text-sm text-ink/70">{p.answers.join('، ')}</p>
           </div>
           <button className="btn-plain px-2 py-1" aria-label="بالاتر" onClick={() => void call({ action: 'up', id: p.id })}>↑</button>
           <button className="btn-plain px-2 py-1" aria-label="پایین‌تر" onClick={() => void call({ action: 'down', id: p.id })}>↓</button>
-          <button className="btn-plain px-2 py-1 text-sm" onClick={() => { setDraft({ id: p.id, emojis: p.emojis, answers: p.answers.join('، '), hint: p.hint ?? '' }); window.scrollTo(0, 0) }}>ویرایش</button>
+          <button className="btn-plain px-2 py-1 text-sm" onClick={() => { setDraft({ id: p.id, emojis: p.emojis, answers: p.answers.join('، '), hint: p.hint ?? '', question: p.question }); window.scrollTo(0, 0) }}>ویرایش</button>
           <button className="btn-danger px-2 py-1 text-sm" onClick={() => window.confirm('این مرحله حذف شود؟') && void call({ action: 'delete', id: p.id })}>حذف</button>
         </div>
       ))}

@@ -8,7 +8,7 @@ import { supabase } from '../lib/supabase'
 
 type State = {
   solved: number
-  puzzle: { id: string; emojis: string; hint: string | null } | null
+  puzzle: { id: string; emojis: string; hint: string | null; question: string } | null
   top: { rank: number; nickname: string; solved: number; me: boolean }[]
 }
 
@@ -66,6 +66,7 @@ export default function Emoji() {
           <form onSubmit={submit} className="space-y-4">
             <p className="font-bold">مرحله‌ی {toFa(state.solved + 1)}</p>
             <p dir="ltr" className="break-words text-6xl leading-relaxed">{state.puzzle.emojis}</p>
+            <h2 className="text-xl font-black">{state.puzzle.question}</h2>
             <NicknameField value={nick} onChange={(v) => { setNick(v); setNickname(v) }} invalid={false} />
             <input className="field w-full text-center" aria-label="جواب" placeholder="جوابت چیه؟" maxLength={60} value={answer} onChange={(e) => setAnswer(e.target.value)} />
             <button type="submit" className="btn-primary w-full py-3" disabled={busy || !answer.trim()}>ثبت جواب</button>

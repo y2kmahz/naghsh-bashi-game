@@ -11,6 +11,9 @@ create table if not exists private.emoji_solved (
   puzzle_id uuid not null references private.emoji_puzzles,
   primary key (token_hash, puzzle_id));
 
+-- متن سؤال هر مرحله
+alter table private.emoji_puzzles add column if not exists question text not null default 'این چیه؟';
+
 create or replace function private.emoji_norm(t text) returns text language sql immutable as $$
   select regexp_replace(translate(lower(coalesce(t, '')),
     'يكآأإةۀ۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩', 'یکاااهه01234567890123456789'),
@@ -24,7 +27,7 @@ returns jsonb language sql stable security definer set search_path = private, pu
     row_number() over (order by solved desc, reached_at) rank from emoji_players where solved > 0)
   select jsonb_build_object(
     'solved', coalesce((select solved from emoji_players, me where token_hash = h), 0),
-    'puzzle', (select jsonb_build_object('id', p.id, 'emojis', p.emojis, 'hint', p.hint)
+    'puzzle', (select jsonb_build_object('id', p.id, 'emojis', p.emojis, 'hint', p.hint, 'question', p.question)
        from emoji_puzzles p, me where not p.deleted
         and not exists (select 1 from emoji_solved s where s.token_hash = h and s.puzzle_id = p.id)
        order by p.position limit 1),
@@ -62,18 +65,21 @@ end $$;
 revoke all on function public.emoji_state(text), public.emoji_guess(text, text, uuid, text) from public;
 grant execute on function public.emoji_state(text), public.emoji_guess(text, text, uuid, text) to anon, authenticated;
 
+drop function if exists public.admin_emoji(text, uuid, text, text[], text);
 create or replace function public.admin_emoji(p_action text default 'list', p_id uuid default null,
-  p_emojis text default null, p_answers text[] default null, p_hint text default null)
+  p_emojis text default null, p_answers text[] default null, p_hint text default null, p_question text default null)
 returns jsonb language plpgsql security definer set search_path = private as $$
 declare a emoji_puzzles; b emoji_puzzles;
 begin
   if p_action = 'save' then
     if btrim(coalesce(p_emojis, '')) = '' or coalesce(cardinality(p_answers), 0) = 0 then raise 'invalid'; end if;
     if p_id is null then
-      insert into emoji_puzzles (position, emojis, answers, hint)
-      select coalesce(max(position), 0) + 1, btrim(p_emojis), p_answers, nullif(btrim(p_hint), '') from emoji_puzzles;
+      insert into emoji_puzzles (position, emojis, answers, hint, question)
+      select coalesce(max(position), 0) + 1, btrim(p_emojis), p_answers, nullif(btrim(p_hint), ''),
+        coalesce(nullif(btrim(p_question), ''), 'این چیه؟') from emoji_puzzles;
     else
-      update emoji_puzzles set emojis = btrim(p_emojis), answers = p_answers, hint = nullif(btrim(p_hint), '') where id = p_id;
+      update emoji_puzzles set emojis = btrim(p_emojis), answers = p_answers, hint = nullif(btrim(p_hint), ''),
+        question = coalesce(nullif(btrim(p_question), ''), 'این چیه؟') where id = p_id;
     end if;
   elsif p_action = 'delete' then
     update emoji_puzzles set deleted = true where id = p_id;
@@ -95,8 +101,8 @@ begin
       select md5(token_hash)::uuid id, nickname, solved, reached_at from emoji_players
        where solved > 0 order by solved desc, reached_at limit 100) x), '[]'));
 end $$;
-revoke all on function public.admin_emoji(text, uuid, text, text[], text) from public, anon, authenticated;
-grant execute on function public.admin_emoji(text, uuid, text, text[], text) to service_role;
+revoke all on function public.admin_emoji(text, uuid, text, text[], text, text) from public, anon, authenticated;
+grant execute on function public.admin_emoji(text, uuid, text, text[], text, text) to service_role;
 
 -- ۳۰ مرحله‌ی اولیه (فقط اگر جدول خالی است)
 insert into private.emoji_puzzles (position, emojis, answers, hint)
@@ -132,3 +138,18 @@ select n, e, string_to_array(a, '|'), h from (values
 (29,'🥚🍅🍳','املت','غذا'),
 (30,'👑🐝','ملکه زنبور|ملکه','تو کندو')
 ) v(n, e, a, h) where not exists (select 1 from private.emoji_puzzles);
+
+-- متن سؤالِ مرحله‌های اولیه
+update private.emoji_puzzles set question = case hint
+  when 'یک گل' then 'اسم این گل چیه؟'
+  when 'یک جانور' then 'اسم این جانور چیه؟'
+  when 'یک حیوان' then 'اسم این حیوان چیه؟'
+  when 'حیوان خاردار' then 'اسم این حیوان چیه؟'
+  when 'پرنده' then 'اسم این پرنده چیه؟'
+  when 'یک مکان' then 'اینجا کجاست؟'
+  when 'یک شغل' then 'این چه شغلیه؟'
+  when 'یک مناسبت' then 'این چه مناسبتیه؟'
+  when 'یک بازی' then 'اسم این بازی چیه؟'
+  when 'غذا' then 'اسم این غذا چیه؟'
+  else question end
+ where not exists (select 1 from private.emoji_puzzles where question <> 'این چیه؟');
