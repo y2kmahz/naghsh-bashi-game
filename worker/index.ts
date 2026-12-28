@@ -194,6 +194,17 @@ async function route(req: Request, env: Env, url: URL): Promise<Response> {
     }
     return json(await rpc(env, 'demo_flags', {}))
   }
+  // دسته‌بندی‌های ویژه
+  if (p === '/api/admin/worlds') {
+    if (req.method !== 'POST') return json(await rpc(env, 'admin_worlds', {}))
+    const b = (await req.json().catch(() => null)) as { action?: string; name?: unknown; words?: unknown } | null
+    if (!b || !['save', 'delete'].includes(b.action ?? '')) return json({ error: 'bad' }, 400)
+    return json(await rpc(env, 'admin_worlds', {
+      p_action: b.action,
+      p_name: String(b.name ?? '').slice(0, 40),
+      p_words: Array.isArray(b.words) ? b.words.slice(0, 300).map((w) => String(w).trim().slice(0, 30)) : [],
+    }))
+  }
   // بازی حدس ایموجی
   if (p === '/api/admin/emoji') {
     if (req.method !== 'POST') return json(await rpc(env, 'admin_emoji', {}))

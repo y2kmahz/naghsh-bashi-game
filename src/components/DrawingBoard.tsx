@@ -38,7 +38,7 @@ type Props = {
   subscribed: boolean
   send: (event: 'draw' | 'sync', payload: unknown) => void
   art?: ArtPlan | null
-  onInk?: (ink: number) => void
+  onInk?: (ink: number, strokes: StrokeData[]) => void
   children?: ReactNode
 }
 
@@ -268,7 +268,7 @@ const DrawingBoard = forwardRef<BoardHandle, Props>(function DrawingBoard(
       ink = Math.round(ink)
       if (ink === last || !onInkRef.current) return
       last = ink
-      onInkRef.current(ink)
+      onInkRef.current(ink, strokesRef.current)
     }, 3000)
     return () => window.clearInterval(id)
   }, [isPainter])
