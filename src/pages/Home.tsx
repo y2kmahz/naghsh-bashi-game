@@ -216,21 +216,23 @@ export default function Home() {
       </section>
 
 
-      <nav className="mb-10 grid grid-cols-2 gap-3 sm:max-w-xl" aria-label="بازی‌های دیگر">
+      <nav className="mb-10 grid grid-cols-2 gap-2 sm:max-w-md" aria-label="بازی‌های دیگر">
         {esmOn && (
-          <Link to="/esm" className="card flex items-center gap-2 bg-firuze-soft p-3 font-black">
-            <span aria-hidden="true" className="text-2xl">✍️</span>اسم‌فامیل
+          <Link to="/esm" className="card flex items-center gap-2 bg-firuze-soft px-2 py-2 text-xs font-black sm:text-sm">
+            <span aria-hidden="true" className="text-xl">✍️</span>
+            <span>بازی اسم‌فامیل <span className="whitespace-nowrap">(آنلاین)</span></span>
           </Link>
         )}
-        <Link to="/emoji" className="card flex items-center gap-2 bg-saffron-soft p-3 text-sm font-black">
-          <span aria-hidden="true" className="text-2xl">🧩</span>کسی آنلاین نیست؟ بیا اینجا :)
+        <Link to="/emoji" className="card flex items-center gap-2 bg-saffron-soft px-2 py-2 text-xs font-black sm:text-sm">
+          <span aria-hidden="true" className="text-xl">🧩</span>
+          <span>بازی حدس ایموجی <span className="whitespace-nowrap">(آفلاین)</span></span>
         </Link>
       </nav>
 
       <section aria-labelledby="rooms-title">
         <div className="mb-4 flex items-end justify-between gap-3">
           <h2 id="rooms-title" className="text-2xl font-black">
-            اتاق‌ها
+            اتاق‌های نقاشی
           </h2>
           <span className="text-sm text-ink/60">فهرست هر چند ثانیه تازه می‌شود</span>
         </div>
