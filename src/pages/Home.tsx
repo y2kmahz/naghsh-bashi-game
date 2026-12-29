@@ -1,3 +1,4 @@
+import { supabase } from '../lib/supabase'
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import Logo from '../components/Logo'
@@ -16,6 +17,10 @@ import { addFakeRooms, openFakeRoom } from '../lib/fakeRooms'
 import type { PublicRoom } from '../lib/types'
 
 export default function Home() {
+  const [esmOn, setEsmOn] = useState(false)
+  useEffect(() => {
+    void supabase?.rpc('ef', { p_action: 'on' }).then(({ data }) => setEsmOn(data === true))
+  }, [])
   const navigate = useNavigate()
   const toast = useToast()
   const [nick, setNick] = useState(getNickname())
@@ -209,6 +214,13 @@ export default function Home() {
 
         <HeroCanvas />
       </section>
+
+      {esmOn && (
+        <Link to="/esm" className="card mb-4 flex items-center justify-between gap-3 p-4">
+          <span className="text-lg font-black">✍️ اسم‌فامیل با دوستات</span>
+          <span className="btn-lapis px-3 py-1 text-sm">بازی</span>
+        </Link>
+      )}
 
       <Link to="/emoji" className="card mx-auto mb-8 flex w-fit items-center gap-2 px-4 py-2 text-sm font-black">
         <span aria-hidden="true">🧩</span>

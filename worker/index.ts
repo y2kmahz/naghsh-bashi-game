@@ -195,6 +195,12 @@ async function route(req: Request, env: Env, url: URL): Promise<Response> {
     return json(await rpc(env, 'demo_flags', {}))
   }
   // دسته‌بندی‌های ویژه
+  if (p === '/api/admin/esm') {
+    if (req.method !== 'POST') return json(await rpc(env, 'admin_ef', {}))
+    const b = (await req.json().catch(() => null)) as { action?: string; cat?: number; word?: unknown } | null
+    if (!b || !['toggle', 'add'].includes(b.action ?? '')) return json({ error: 'bad' }, 400)
+    return json(await rpc(env, 'admin_ef', { p_action: b.action, p_cat: Number.isInteger(b.cat) ? b.cat : null, p_word: String(b.word ?? '').slice(0, 30) }))
+  }
   if (p === '/api/admin/words') {
     if (req.method !== 'POST') return json(await rpc(env, 'admin_words', {}))
     const b = (await req.json().catch(() => null)) as { action?: string; words?: unknown } | null

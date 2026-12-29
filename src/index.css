@@ -84,3 +84,6 @@
     animation: none;
   }
 }
+
+@keyframes ef-in { from { opacity: 0; transform: translateY(8px); } }
+.ef-in { animation: ef-in .4s ease; }
