@@ -2,7 +2,11 @@ import { useEffect, useState } from 'react'
 import { CATS } from '../lib/esm'
 import { toFa } from '../lib/persian'
 
-type Data = { on: boolean; bots: boolean; private: boolean; games: { id: number; room: string; letter: string; at: string; result: { id: string; n: string; a: string[]; p: number[]; sum: number }[] }[] }
+type Data = { rooms: { code: string; name: string; players: { n: string; bot: boolean }[] }[]; on: boolean; bots: boolean; private: boolean; games: { id: number; room: string; letter: string; at: string; result: { id: string; n: string; a: string[]; p: number[]; sum: number }[] }[] }
+
+const Who = ({ name, bot }: { name: string; bot: boolean }) => (
+  <span className={`rounded-md border-2 border-ink px-2 text-sm font-bold ${bot ? 'bg-saffron-soft' : 'bg-firuze-soft'}`}>{bot ? '🤖 ربات' : '👤 واقعی'}: {name}</span>
+)
 
 export default function EsmAdmin() {
   const [data, setData] = useState<Data | null>(null)
@@ -27,23 +31,38 @@ export default function EsmAdmin() {
           </button>
         ))}
       </div>
-      {!data.games.length && <p className="card p-4">هنوز دستی بازی نشده.</p>}
+      <h2 className="mb-2 font-black">اتاق‌های الان</h2>
+      {!data.rooms.length && <p className="card mb-3 p-3 text-sm">اتاقی باز نیست.</p>}
+      {data.rooms.map((r) => (
+        <div key={r.code} className="card mb-2 p-3">
+          <p className="font-bold">🚪 {r.name} · <span dir="ltr">{r.code}</span></p>
+          <div className="mt-1 flex flex-wrap gap-2">{r.players.map((p, i) => <Who key={i} name={p.n} bot={p.bot} />)}</div>
+        </div>
+      ))}
+      <h2 className="mb-2 mt-5 font-black">دست‌های بازی‌شده</h2>
+      {!data.games.length && <p className="card p-3 text-sm">هنوز دستی بازی نشده.</p>}
       {data.games.map((g) => (
         <details key={g.id} className="card mb-2 p-3">
-          <summary>{g.room} · حرف «{g.letter}» · {new Date(g.at).toLocaleString('fa-IR')}</summary>
-          {g.result.map((r) => (
-            <div key={r.id} className="mt-2">
-              <b>{r.n}: {toFa(r.sum)}</b>
-              <div className="flex flex-wrap gap-2 text-sm">
-                {r.a.map((a, i) => a && (
-                  <span key={i}>
-                    {CATS[i]}: {a} ({toFa(r.p[i])})
-                    {r.p[i] === 0 && <button className="btn-plain mr-1 px-2" onClick={() => window.confirm(`«${a}» از این به بعد برای ${CATS[i]} قبول شود؟`) && void call({ action: 'add', cat: i, word: a })}>قبول کن</button>}
-                  </span>
-                ))}
+          <summary className="cursor-pointer text-sm"><b>{g.room}</b> · حرف «{g.letter}» · {new Date(g.at).toLocaleString('fa-IR')}</summary>
+          <div className="mt-2 grid gap-2 sm:grid-cols-2">
+            {g.result.map((r) => (
+              <div key={r.id} className="rounded-xl border-2 border-ink p-2">
+                <p className="mb-1 flex items-center justify-between gap-2"><Who name={r.n} bot={r.id.startsWith('x')} /><b>{toFa(r.sum)} امتیاز</b></p>
+                <ul className="divide-y divide-ink/10 text-sm">
+                  {r.a.map((a, i) => (
+                    <li key={i} className="flex items-center gap-2 py-1">
+                      <span className="w-12 shrink-0 text-ink/60">{CATS[i]}</span>
+                      <span className="min-w-0 flex-1 break-words">{a || '—'}</span>
+                      {a && r.p[i] === 0 && !r.id.startsWith('x') && (
+                        <button className="shrink-0 rounded-md border border-ink/40 px-1.5 text-xs" title={`«${a}» برای ${CATS[i]} قبول شود`} onClick={() => window.confirm(`«${a}» از این به بعد برای ${CATS[i]} قبول شود؟`) && void call({ action: 'add', cat: i, word: a })}>قبول</button>
+                      )}
+                      <b className="w-6 shrink-0 text-left">{toFa(r.p[i])}</b>
+                    </li>
+                  ))}
+                </ul>
               </div>
-            </div>
-          ))}
+            ))}
+          </div>
         </details>
       ))}
     </>

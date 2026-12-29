@@ -66,7 +66,7 @@ export default function Admin() {
   }
 
   const load = useCallback(async (signal?: AbortSignal) => {
-    if (view === 'emoji' || view === 'words' || view === 'esm' || view === 'rooms') return
+    if (view === 'emoji' || view === 'words' || view === 'esm' || view === 'rooms') return setError('')
     try {
       const params = new URLSearchParams({ view, id, q, status, from, to, page: String(page) })
       const res = await fetch(`/api/admin/data?${params}`, { signal })
@@ -113,8 +113,8 @@ export default function Admin() {
   }
 
   const data = result && result.view === view ? result.data : null
-  const isList = ['players', 'rooms', 'games', 'drawings'].includes(view)
-  const filters = FILTERS[view]
+  const isList = ['players', 'games', 'drawings'].includes(view)
+  const filters = view === 'rooms' ? undefined : FILTERS[view]
 
   return (
     <div className="mx-auto max-w-6xl px-3 pb-16 pt-4 sm:px-6">

@@ -30,7 +30,7 @@ export default function Mascot() {
     return () => window.clearTimeout(timer)
   }, [pathname])
 
-  if (pathname === '/admin') return null
+  if (pathname === '/admin' || pathname === '/emoji' || pathname.startsWith('/esm')) return null
 
   const close = () => {
     setOpen(false)
