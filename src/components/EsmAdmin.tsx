@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { CATS } from '../lib/esm'
 import { toFa } from '../lib/persian'
 
-type Data = { rooms: { code: string; name: string; players: { n: string; bot: boolean }[] }[]; on: boolean; bots: boolean; private: boolean; games: { id: number; room: string; letter: string; at: string; result: { id: string; n: string; a: string[]; p: number[]; sum: number }[] }[] }
+type Data = { accepted: string[]; rooms: { code: string; name: string; players: { n: string; bot: boolean }[] }[]; on: boolean; bots: boolean; private: boolean; games: { id: number; room: string; letter: string; at: string; result: { id: string; n: string; a: string[]; p: number[]; sum: number }[] }[] }
 
 const Who = ({ name, bot }: { name: string; bot: boolean }) => (
   <span className={`rounded-md border-2 border-ink px-2 text-sm font-bold ${bot ? 'bg-saffron-soft' : 'bg-firuze-soft'}`}>{bot ? '🤖 ربات' : '👤 واقعی'}: {name}</span>
@@ -53,9 +53,11 @@ export default function EsmAdmin() {
                     <li key={i} className="flex items-center gap-2 py-1">
                       <span className="w-12 shrink-0 text-ink/60">{CATS[i]}</span>
                       <span className="min-w-0 flex-1 break-words">{a || '—'}</span>
-                      {a && r.p[i] === 0 && !r.id.startsWith('x') && (
+                      {a && r.p[i] === 0 && !r.id.startsWith('x') && (data.accepted.includes(`${i}:${a}`) ? (
+                        <span role="status" className="shrink-0 rounded-md bg-green-600 px-1.5 text-xs font-bold text-white">✓ قبول شد</span>
+                      ) : (
                         <button className="shrink-0 rounded-md border border-ink/40 px-1.5 text-xs" title={`«${a}» برای ${CATS[i]} قبول شود`} onClick={() => window.confirm(`«${a}» از این به بعد برای ${CATS[i]} قبول شود؟`) && void call({ action: 'add', cat: i, word: a })}>قبول</button>
-                      )}
+                      ))}
                       <b className="w-6 shrink-0 text-left">{toFa(r.p[i])}</b>
                     </li>
                   ))}
