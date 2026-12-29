@@ -1,18 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
-import type { GuessItem, LastResult } from '../lib/types'
+import type { GuessItem } from '../lib/types'
 import { toFa } from '../lib/persian'
-import { describeSolvers } from './ResultBanner'
 
 type Props = {
   guesses: GuessItem[]
-  lastResult?: LastResult | null
   canGuess: boolean
   isPainter: boolean
   solved?: boolean
   onGuess: (text: string) => Promise<string | null>
 }
 
-export default function GuessPanel({ guesses, lastResult, canGuess, isPainter, solved, onGuess }: Props) {
+export default function GuessPanel({ guesses, canGuess, isPainter, solved, onGuess }: Props) {
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -35,18 +33,12 @@ export default function GuessPanel({ guesses, lastResult, canGuess, isPainter, s
   }
 
   return (
-    <section aria-label="حدس‌ها" className="card flex min-h-0 flex-col p-3 sm:p-4">
-      <h2 className="mb-2 text-lg font-black">حدس‌ها</h2>
-
-      {lastResult && (
-        <p className="mb-2 rounded-lg border-2 border-ink bg-saffron-soft px-3 py-1.5 text-sm font-bold">
-          دور قبل: کلمه «{lastResult.word}» بود؛ {describeSolvers(lastResult)}
-        </p>
-      )}
+    <section aria-label="حدس‌ها" className="card flex min-h-0 flex-col p-2 sm:p-4">
+      <h2 className="sr-only text-lg font-black sm:not-sr-only sm:mb-2">حدس‌ها</h2>
 
       <ul
         ref={listRef}
-        className="mb-3 h-36 space-y-1.5 overflow-y-auto rounded-xl bg-tile p-2 lg:h-72"
+        className="mb-2 h-28 space-y-1.5 sm:mb-3 sm:h-36 overflow-y-auto rounded-xl bg-tile p-2 lg:h-72"
         aria-live="polite"
       >
         {guesses.length === 0 && (

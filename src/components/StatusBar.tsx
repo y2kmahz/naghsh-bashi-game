@@ -65,10 +65,10 @@ export default function StatusBar({
               </span>
             )}
           </div>
-          <div className="truncate text-lg font-black sm:text-xl">{headline}</div>
-          {detail && <div className="text-xs text-ink/70 sm:text-sm">{detail}</div>}
+          <div className={`truncate text-base font-black sm:text-xl ${word ? 'max-sm:inline-block max-sm:align-middle' : ''}`}>{headline}</div>
+          {detail && <div className={`text-xs text-ink/70 sm:text-sm ${word ? 'max-sm:hidden' : ''}`}>{detail}</div>}
           {word && (
-            <div className="mt-1 inline-block rounded-lg border-2 border-ink bg-saffron px-3 py-1 text-xl font-black">
+            <div className="inline-block rounded-lg border-2 border-ink bg-saffron px-3 text-lg font-black max-sm:ms-2 max-sm:align-middle sm:mt-1 sm:py-1 sm:text-xl">
               {word}
             </div>
           )}

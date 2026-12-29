@@ -404,17 +404,6 @@ export default function Room() {
               hint={!round.word && round.status === 'drawing' ? round.hint : null}
             />
 
-            {isPainter && round.status === 'drawing' && (
-              <ul aria-label="آخرین حدس‌ها" aria-live="polite" className="card flex h-[4.5rem] flex-wrap content-end gap-1 overflow-hidden p-2 text-sm lg:hidden">
-                {state.guesses.length === 0 && <li className="text-ink/60">حدس‌ها اینجا دیده می‌شوند…</li>}
-                {state.guesses.slice(-6).map((g) => (
-                  <li key={g.id} className={`max-w-full truncate rounded-md px-2 py-0.5 ${g.is_correct ? 'bg-firuze-soft font-black' : g.is_close ? 'bg-saffron-soft' : 'bg-tile'}`}>
-                    <b>{g.nickname}</b> {g.is_correct ? '✅ درست گفت' : `: ${g.content}`}{g.is_close && !g.is_correct && ' 🔥'}
-                  </li>
-                ))}
-              </ul>
-            )}
-
             <DrawingBoard
               key={roundKey}
               ref={boardRef}
@@ -463,7 +452,6 @@ export default function Room() {
 
           <GuessPanel
             guesses={state.guesses}
-            lastResult={state.last_result}
             canGuess={round.status === 'drawing' && (isPainter || !round.me_guessed)}
             solved={round.me_guessed}
             isPainter={isPainter}
