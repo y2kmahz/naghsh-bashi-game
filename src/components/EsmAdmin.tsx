@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { CATS } from '../lib/esm'
 import { toFa } from '../lib/persian'
 
-type Data = { on: boolean; games: { id: number; room: string; letter: string; at: string; result: { id: string; n: string; a: string[]; p: number[]; sum: number }[] }[] }
+type Data = { on: boolean; bots: boolean; private: boolean; games: { id: number; room: string; letter: string; at: string; result: { id: string; n: string; a: string[]; p: number[]; sum: number }[] }[] }
 
 export default function EsmAdmin() {
   const [data, setData] = useState<Data | null>(null)
@@ -19,6 +19,13 @@ export default function EsmAdmin() {
       <div className="card mb-4 flex items-center justify-between p-3">
         <b>اسم‌فامیل در سایت: {data.on ? 'فعال' : 'غیرفعال'}</b>
         <button className={data.on ? 'btn-danger px-3 py-2' : 'btn-lapis px-3 py-2'} onClick={() => void call({ action: 'toggle', word: data.on ? 'off' : 'on' })}>{data.on ? 'غیرفعال کن' : 'فعال کن'}</button>
+      </div>
+      <div className="mb-4 flex flex-wrap gap-2">
+        {([['esm_bots', 'ربات‌های عمومی', data.bots], ['esm_private', 'اتاق‌های خصوصی ربات', data.private]] as const).map(([key, label, on]) => (
+          <button key={key} className={on ? 'btn-lapis px-3 py-2' : 'btn-plain px-3 py-2'} onClick={() => void call({ action: 'flag', word: `${key}:${on ? 'off' : 'on'}` })}>
+            {label}: {on ? 'روشن' : 'خاموش'}
+          </button>
+        ))}
       </div>
       {!data.games.length && <p className="card p-4">هنوز دستی بازی نشده.</p>}
       {data.games.map((g) => (

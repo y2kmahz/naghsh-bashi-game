@@ -4,7 +4,7 @@ import Logo from '../components/Logo'
 import NicknameField from '../components/NicknameField'
 import { CATS, LETTERS } from '../lib/esm'
 import { getNickname, getToken, setNickname, validNickname } from '../lib/identity'
-import { toFa } from '../lib/persian'
+import { copyText, toFa } from '../lib/persian'
 import { supabase } from '../lib/supabase'
 
 type Player = { n: string; score: number; at: number }
@@ -24,13 +24,24 @@ async function ef(action: string, code?: string, data: object = {}) {
 
 export default function EsmFamil() {
   const { code } = useParams()
+  const [ready, setReady] = useState(() => validNickname(getNickname()))
   return (
     <div className="mx-auto max-w-2xl px-3 pb-24 pt-4">
       <header className="mb-4 flex items-center justify-between">
         <Logo />
         <Link to={code ? '/esm' : '/'} className="btn-plain px-3 py-2 text-sm">{code ? 'خروج از اتاق' : 'بازگشت'}</Link>
       </header>
-      {code ? <Game key={code} code={code} /> : <Lobby />}
+      {!code ? <Lobby /> : ready ? <Game key={code} code={code} /> : <Join done={() => setReady(true)} />}
+    </div>
+  )
+}
+
+function Join({ done }: { done: () => void }) {
+  const [nick, setNick] = useState(getNickname)
+  return (
+    <div className="card space-y-3 p-4">
+      <NicknameField value={nick} onChange={(v) => { setNick(v); setNickname(v) }} invalid={false} />
+      <button className="btn-primary w-full py-3" disabled={!validNickname(nick)} onClick={done}>ورود به اتاق</button>
     </div>
   )
 }
@@ -95,6 +106,7 @@ function Lobby() {
 
 function Game({ code }: { code: string }) {
   const [s, setS] = useState<State | null>(null)
+  const [copied, setCopied] = useState(false)
   const [error, setError] = useState('')
   const [answers, setAnswers] = useState(empty)
   const draft = useRef(answers)
@@ -118,7 +130,10 @@ function Game({ code }: { code: string }) {
   useEffect(() => {
     void send('join')
     const id = window.setInterval(() => void send('state'), 1500)
-    return () => window.clearInterval(id)
+    return () => {
+      window.clearInterval(id)
+      void ef('leave', code)
+    }
   }, [code])
 
   if (error) return <div className="card p-6 text-center">{error}</div>
@@ -134,6 +149,7 @@ function Game({ code }: { code: string }) {
       <div className="card flex flex-wrap items-center justify-between gap-2 p-3 text-sm">
         <b>{s.name}</b>
         <span>کد: <b dir="ltr">{code}</b></span>
+        <button className="btn-plain px-3 py-1" onClick={() => void copyText(`${window.location.origin}/esm/${code}`).then((ok) => setCopied(ok))}>{copied ? 'کپی شد ✓' : 'کپی لینک دعوت'}</button>
         {s.phase !== 'lobby' && <span>دست {toFa(s.round)} از {toFa(s.rounds)}</span>}
       </div>
 

@@ -195,10 +195,21 @@ async function route(req: Request, env: Env, url: URL): Promise<Response> {
     return json(await rpc(env, 'demo_flags', {}))
   }
   // دسته‌بندی‌های ویژه
+  if (p === '/api/admin/tree') {
+    const b = req.method === 'POST' ? ((await req.json().catch(() => null)) as { action?: string; kind?: string; id?: string } | null) : null
+    const kind = (b ? b.kind : url.searchParams.get('kind')) ?? ''
+    const id = (b ? b.id : url.searchParams.get('id')) || null
+    if (!/^[a-z_]{4,12}$/.test(kind) || (id && !UUID.test(id)) || (req.method === 'POST' && !['delete', 'delete_all'].includes(b?.action ?? '')))
+      return json({ error: 'bad' }, 400)
+    const out = await rpc<{ paths?: string[] }>(env, 'admin_tree', { p_action: b?.action ?? 'list', p_kind: kind, p_id: id })
+    for (let i = 0; i < (out.paths?.length ?? 0); i += 100)
+      await supa(env, '/storage/v1/object/drawings', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prefixes: out.paths!.slice(i, i + 100) }) })
+    return json(out)
+  }
   if (p === '/api/admin/esm') {
     if (req.method !== 'POST') return json(await rpc(env, 'admin_ef', {}))
     const b = (await req.json().catch(() => null)) as { action?: string; cat?: number; word?: unknown } | null
-    if (!b || !['toggle', 'add'].includes(b.action ?? '')) return json({ error: 'bad' }, 400)
+    if (!b || !['toggle', 'add', 'flag'].includes(b.action ?? '')) return json({ error: 'bad' }, 400)
     return json(await rpc(env, 'admin_ef', { p_action: b.action, p_cat: Number.isInteger(b.cat) ? b.cat : null, p_word: String(b.word ?? '').slice(0, 30) }))
   }
   if (p === '/api/admin/words') {

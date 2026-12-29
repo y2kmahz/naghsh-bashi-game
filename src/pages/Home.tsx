@@ -2,7 +2,6 @@ import { supabase } from '../lib/supabase'
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import Logo from '../components/Logo'
-import HeroCanvas from '../components/HeroCanvas'
 import FeedbackBox from '../components/FeedbackBox'
 import NicknameField from '../components/NicknameField'
 import CreateRoomDialog from '../components/CreateRoomDialog'
@@ -168,31 +167,18 @@ export default function Home() {
         <Logo />
       </header>
 
-      <section className="grid items-center gap-10 py-10 lg:grid-cols-[1.1fr_0.9fr] lg:py-16">
-        <div>
-          <h1 className="text-4xl font-black leading-[1.35] sm:text-5xl">
-            یکی نقاشی می‌کشد،
-            <br />
-            آن یکی حدس می‌زند.
-          </h1>
-          <p className="mt-4 max-w-md text-lg leading-8 text-ink/75">
-            یک اتاق بساز، لینکش را برای دوستت بفرست و همین الان بازی را شروع کنید. ثبت‌نام
-            لازم نیست.
-          </p>
-
-          <div id="nick-section" className="mt-7 max-w-sm">
-            <NicknameField value={nick} onChange={updateNick} invalid={nickInvalid} />
-          </div>
-
-          <div className="mt-5 flex flex-wrap items-start gap-3">
-            <button onClick={openCreate} className="btn-primary px-8 py-4 text-xl">
-              ساخت اتاق
-            </button>
-
-            <form onSubmit={enterByCode} className="flex flex-col gap-1.5">
+      <section className="card my-4 space-y-3 p-4">
+        <div id="nick-section">
+          <NicknameField value={nick} onChange={updateNick} invalid={nickInvalid} />
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 sm:items-start">
+          <button onClick={openCreate} className="btn-primary py-3 text-xl">
+            ساخت اتاق نقاشی
+          </button>
+            <form onSubmit={enterByCode} className="flex min-w-0 flex-col gap-1.5">
               <div className="flex gap-2">
                 <input
-                  className="field w-44 text-center tracking-widest"
+                  className="field min-w-0 flex-1 text-center tracking-widest"
                   inputMode="numeric"
                   dir="ltr"
                   aria-label="کد اتاق"
@@ -209,32 +195,15 @@ export default function Home() {
               </div>
               {codeError && <p className="text-sm font-bold text-anar">{codeError}</p>}
             </form>
-          </div>
         </div>
-
-        <HeroCanvas />
       </section>
-
-      {esmOn && (
-        <Link to="/esm" className="card mb-4 flex items-center justify-between gap-3 p-4">
-          <span className="text-lg font-black">✍️ اسم‌فامیل با دوستات</span>
-          <span className="btn-lapis px-3 py-1 text-sm">بازی</span>
-        </Link>
-      )}
-
-      <Link to="/emoji" className="card mx-auto mb-8 flex w-fit items-center gap-2 px-4 py-2 text-sm font-black">
-        <span aria-hidden="true">🧩</span>
-        کسی آنلاین نیست؟ عب نداره بیا اینجا :)
-      </Link>
-
 
       <section aria-labelledby="rooms-title">
         <div className="mb-4 flex items-end justify-between gap-3">
           <h2 id="rooms-title" className="text-2xl font-black">
             اتاق‌ها
           </h2>
-          <span className="text-sm text-ink/60">فهرست هر چند ثانیه تازه می‌شود</span>
-        </div>
+                  </div>
 
         {rooms === null && !roomsError && (
           <div className="card p-6 text-center text-ink/70">در حال بارگذاری اتاق‌ها…</div>
@@ -319,7 +288,12 @@ export default function Home() {
         )}
       </section>
 
-      <section className="mt-12" aria-label="حمایت از نقاش‌باشی">
+      <nav className="mt-8 grid gap-2 sm:grid-cols-2" aria-label="بازی‌های دیگر">
+        {esmOn && <Link to="/esm" className="card p-3 text-center font-black">✍️ اسم‌فامیل</Link>}
+        <Link to="/emoji" className="card p-3 text-center font-black">🧩 کسی آنلاین نیست؟ بیا اینجا :)</Link>
+      </nav>
+
+      <section className="mt-8" aria-label="حمایت از نقاش‌باشی">
         <SupportLink />
       </section>
 

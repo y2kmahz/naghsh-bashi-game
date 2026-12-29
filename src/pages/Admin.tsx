@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import EmojiAdmin from '../components/EmojiAdmin'
 import WordsAdmin from '../components/WordsAdmin'
 import EsmAdmin from '../components/EsmAdmin'
+import TreeAdmin from '../components/TreeAdmin'
 import Logo from '../components/Logo'
 import { toFa } from '../lib/persian'
 
@@ -16,7 +17,7 @@ const CONFIRM: Record<Kind, string> = {
   game: 'این بازی و نقاشی‌هایش حذف شود؟',
 }
 
-const TABS: [View, string][] = [['dashboard', '🏠 خانه'], ['rooms', '🚪 اتاق‌ها'], ['games', '🎮 بازی‌ها'], ['players', '👤 بازیکنان'], ['drawings', '🎨 نقاشی‌ها'], ['feedback', '📮 پیام‌ها'], ['emoji', '🧩 ایموجی'], ['words', '📝 کلمه‌ها'], ['esm', '✍️ اسم‌فامیل']]
+const TABS: [View, string][] = [['dashboard', '🏠 خانه'], ['rooms', '🚪 اتاق‌ها'], ['drawings', '🎨 نقاشی‌ها'], ['feedback', '📮 پیام‌ها'], ['emoji', '🧩 ایموجی'], ['words', '📝 کلمه‌ها'], ['esm', '✍️ اسم‌فامیل']]
 const STATUS: Record<string, string> = { playing: 'در حال بازی', waiting: 'منتظر شروع', closed: 'بسته شده', completed: 'کامل', aborted: 'نیمه‌تمام' }
 const FILTERS: Partial<Record<View, [string, string][]>> = {
   dashboard: [['day', 'روزانه'], ['week', 'هفتگی'], ['month', 'ماهانه']],
@@ -65,7 +66,7 @@ export default function Admin() {
   }
 
   const load = useCallback(async (signal?: AbortSignal) => {
-    if (view === 'emoji' || view === 'words' || view === 'esm') return
+    if (view === 'emoji' || view === 'words' || view === 'esm' || view === 'rooms') return
     try {
       const params = new URLSearchParams({ view, id, q, status, from, to, page: String(page) })
       const res = await fetch(`/api/admin/data?${params}`, { signal })
@@ -154,7 +155,7 @@ export default function Admin() {
       )}
 
       {error && <p role="alert" className="mb-3 rounded-lg bg-anar-soft px-3 py-2 font-bold text-anar">{error}</p>}
-      {view === 'esm' ? <EsmAdmin /> : view === 'words' ? <WordsAdmin /> : view === 'emoji' ? <EmojiAdmin /> : view === 'feedback' ? <Inbox /> : !data ? <div className="card p-6 text-center">در حال بارگذاری…</div> : <Body query={new URLSearchParams({ view, id, q, status, from, to, page: String(page) }).toString()} reload={() => void load()} view={view} setPeriod={setStatus} period={status} data={data} go={go} remove={remove} removeRecord={removeRecord} />}
+      {view === 'rooms' ? <TreeAdmin /> : view === 'esm' ? <EsmAdmin /> : view === 'words' ? <WordsAdmin /> : view === 'emoji' ? <EmojiAdmin /> : view === 'feedback' ? <Inbox /> : !data ? <div className="card p-6 text-center">در حال بارگذاری…</div> : <Body query={new URLSearchParams({ view, id, q, status, from, to, page: String(page) }).toString()} reload={() => void load()} view={view} setPeriod={setStatus} period={status} data={data} go={go} remove={remove} removeRecord={removeRecord} />}
 
       {isList && data && (
         <div className="mt-4 flex justify-center gap-2">
