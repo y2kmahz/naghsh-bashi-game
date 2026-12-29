@@ -52,7 +52,7 @@ export default function StatusBar({
   const low = secondsLeft <= 10
   return (
     <div className="card overflow-hidden">
-      <div className="flex items-center gap-3 p-3 sm:p-4">
+      <div className="flex items-center gap-3 p-2 sm:p-4">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-ink/60">
             <span>
@@ -66,7 +66,7 @@ export default function StatusBar({
             )}
           </div>
           <div className="truncate text-lg font-black sm:text-xl">{headline}</div>
-          {detail && <div className="text-sm text-ink/70">{detail}</div>}
+          {detail && <div className="text-xs text-ink/70 sm:text-sm">{detail}</div>}
           {word && (
             <div className="mt-1 inline-block rounded-lg border-2 border-ink bg-saffron px-3 py-1 text-xl font-black">
               {word}
@@ -75,7 +75,7 @@ export default function StatusBar({
           {!word && hint && hint.length > 0 && <Hint hint={hint} />}
         </div>
         <div
-          className={`flex h-16 w-16 shrink-0 flex-col items-center justify-center rounded-2xl border-2 border-ink ${low ? 'bg-anar text-white' : 'bg-firuze-soft'}`}
+          className={`flex h-12 w-12 shrink-0 sm:h-16 sm:w-16 flex-col items-center justify-center rounded-2xl border-2 border-ink ${low ? 'bg-anar text-white' : 'bg-firuze-soft'}`}
           role="timer"
           aria-label={`${toFa(secondsLeft)} ثانیه باقی‌مانده`}
         >

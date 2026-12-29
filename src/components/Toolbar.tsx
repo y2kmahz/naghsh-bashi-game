@@ -39,8 +39,8 @@ export default function Toolbar({ tool, onTool, color, onColor, width, onWidth, 
   const dot = Math.max(6, Math.min(28, width))
 
   return (
-    <div className="card flex flex-col gap-3 p-3 sm:p-4">
-      <div className="flex flex-wrap items-center gap-2">
+    <div className="card flex flex-col gap-2 p-2 sm:gap-3 sm:p-4">
+      <div className="flex flex-wrap items-center gap-1.5 max-sm:[&_button]:px-2 max-sm:[&_button]:py-1.5 max-sm:[&_button]:text-xs sm:gap-2">
         <button
           className={tool === 'pen' ? 'btn-lapis' : 'btn-plain'}
           aria-pressed={tool === 'pen'}
@@ -73,11 +73,11 @@ export default function Toolbar({ tool, onTool, color, onColor, width, onWidth, 
           <svg viewBox="0 0 24 24" className={icon} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />
           </svg>
-          {confirmClear ? 'مطمئنی؟ دوباره بزن' : 'پاک کردن همه'}
+          {confirmClear ? 'مطمئنی؟' : <><span className="sm:hidden">همه</span><span className="max-sm:hidden">پاک کردن همه</span></>}
         </button>
       </div>
 
-      <div role="group" aria-label="رنگ‌ها" className="flex flex-wrap items-center gap-2">
+      <div role="group" aria-label="رنگ‌ها" className="flex items-center gap-0 max-sm:justify-between sm:flex-wrap sm:gap-2">
         {PALETTE.map((c, i) => (
           <button
             key={c}
@@ -87,13 +87,13 @@ export default function Toolbar({ tool, onTool, color, onColor, width, onWidth, 
               onColor(c)
               onTool('pen')
             }}
-            className={`h-8 w-8 rounded-full border-2 border-ink transition ${
+            className={`h-6 w-6 shrink-0 rounded-full sm:h-8 sm:w-8 border-2 border-ink transition ${
               tool === 'pen' && color === c ? 'scale-110 shadow-chunk-sm ring-2 ring-white ring-offset-2 ring-offset-ink' : ''
             }`}
             style={{ backgroundColor: c }}
           />
         ))}
-        <label className="relative flex h-8 w-8 cursor-pointer items-center justify-center overflow-hidden rounded-full border-2 border-dashed border-ink bg-white text-lg font-black" title="رنگ دلخواه">
+        <label className="relative flex h-6 w-6 shrink-0 sm:h-8 sm:w-8 cursor-pointer items-center justify-center overflow-hidden rounded-full border-2 border-dashed border-ink bg-white text-lg font-black" title="رنگ دلخواه">
           +
           <input
             type="color"

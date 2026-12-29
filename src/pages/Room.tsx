@@ -328,7 +328,7 @@ export default function Room() {
   return (
     <Shell
       right={
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 whitespace-nowrap max-sm:[&_button]:px-2 max-sm:[&_button]:py-1.5 max-sm:[&_button]:text-xs sm:gap-2">
           <div className="hidden text-end sm:block">
             <div className="max-w-[10rem] truncate text-sm font-black">{room.name}</div>
             <div className="text-xs font-bold text-ink/60">کد: <span dir="ltr">{formatCode(room.code)}</span></div>
@@ -343,11 +343,12 @@ export default function Room() {
             {soundOn ? '🔊' : '🔇'}
           </button>
           <button className="btn-plain px-3 py-2 text-sm" onClick={() => void copyInvite()}>
-            کپی لینک دعوت
+            <span className="sm:hidden">🔗 دعوت</span>
+            <span className="max-sm:hidden">کپی لینک دعوت</span>
           </button>
           {inGame && me.is_host && (
             <button className={`${confirmEnd ? 'btn-danger' : 'btn-plain'} px-3 py-2 text-sm`} onClick={() => void endGame()}>
-              {confirmEnd ? 'مطمئنی؟ دوباره بزن' : 'پایان بازی'}
+              {confirmEnd ? 'مطمئنی؟' : 'پایان'}<span className="max-sm:hidden">{confirmEnd ? ' دوباره بزن' : ' بازی'}</span>
             </button>
           )}
           <button className="btn-danger px-3 py-2 text-sm" onClick={() => void leave()}>
@@ -366,13 +367,16 @@ export default function Room() {
         <LobbyCard state={state} busy={starting} onStart={(c, cats) => void startGame(c, cats)} onKick={(id) => void kick(id)} />
       ) : (
         <div className="grid gap-3 lg:grid-cols-[16rem_minmax(0,1fr)_20rem] lg:items-start">
-          <Scoreboard
-            players={state.players}
-            nextPainterId={round.next_painter_id}
-            onKick={me.is_host ? (id) => void kick(id) : undefined}
-          />
+          {/* روی گوشی امتیازها پایین می‌روند تا تخته و حدس‌ها بالا بمانند */}
+          <div className="order-last min-w-0 lg:order-none">
+            <Scoreboard
+              players={state.players}
+              nextPainterId={round.next_painter_id}
+              onKick={me.is_host ? (id) => void kick(id) : undefined}
+            />
+          </div>
 
-          <div className="flex min-w-0 flex-col gap-3">
+          <div className="flex min-w-0 flex-col gap-2 lg:gap-3">
             <StatusBar
               roundNumber={round.number}
               totalRounds={round.total_rounds}
@@ -399,6 +403,17 @@ export default function Room() {
               word={round.status === 'drawing' ? round.word : undefined}
               hint={!round.word && round.status === 'drawing' ? round.hint : null}
             />
+
+            {isPainter && round.status === 'drawing' && (
+              <ul aria-label="آخرین حدس‌ها" aria-live="polite" className="card flex h-[4.5rem] flex-wrap content-end gap-1 overflow-hidden p-2 text-sm lg:hidden">
+                {state.guesses.length === 0 && <li className="text-ink/60">حدس‌ها اینجا دیده می‌شوند…</li>}
+                {state.guesses.slice(-6).map((g) => (
+                  <li key={g.id} className={`max-w-full truncate rounded-md px-2 py-0.5 ${g.is_correct ? 'bg-firuze-soft font-black' : g.is_close ? 'bg-saffron-soft' : 'bg-tile'}`}>
+                    <b>{g.nickname}</b> {g.is_correct ? '✅ درست گفت' : `: ${g.content}`}{g.is_close && !g.is_correct && ' 🔥'}
+                  </li>
+                ))}
+              </ul>
+            )}
 
             <DrawingBoard
               key={roundKey}
@@ -464,7 +479,7 @@ function Shell({ children, right }: { children: React.ReactNode; right?: React.R
   return (
     <div className="mx-auto max-w-7xl px-3 pb-10 pt-3 sm:px-4 lg:px-6">
       <header className="mb-3 flex items-center justify-between gap-3">
-        <Logo />
+        <div className={right ? 'max-sm:[&_span:last-child]:hidden' : ''}><Logo /></div>
         {right}
       </header>
       {children}
