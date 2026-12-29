@@ -195,15 +195,13 @@ async function route(req: Request, env: Env, url: URL): Promise<Response> {
     return json(await rpc(env, 'demo_flags', {}))
   }
   // دسته‌بندی‌های ویژه
-  if (p === '/api/admin/worlds') {
-    if (req.method !== 'POST') return json(await rpc(env, 'admin_worlds', {}))
-    const b = (await req.json().catch(() => null)) as { action?: string; name?: unknown; words?: unknown } | null
-    if (!b || !['save', 'delete'].includes(b.action ?? '')) return json({ error: 'bad' }, 400)
-    return json(await rpc(env, 'admin_worlds', {
-      p_action: b.action,
-      p_name: String(b.name ?? '').slice(0, 40),
-      p_words: Array.isArray(b.words) ? b.words.slice(0, 300).map((w) => String(w).trim().slice(0, 30)) : [],
-    }))
+  if (p === '/api/admin/words') {
+    if (req.method !== 'POST') return json(await rpc(env, 'admin_words', {}))
+    const b = (await req.json().catch(() => null)) as { action?: string; words?: unknown } | null
+    if (!b || !['add', 'delete'].includes(b.action ?? '') || !Array.isArray(b.words) || !b.words.length) return json({ error: 'bad' }, 400)
+    let list: unknown = []
+    for (const word of b.words.slice(0, 40)) list = await rpc(env, 'admin_words', { p_action: b.action, p_word: String(word).slice(0, 30) })
+    return json(list)
   }
   // بازی حدس ایموجی
   if (p === '/api/admin/emoji') {
