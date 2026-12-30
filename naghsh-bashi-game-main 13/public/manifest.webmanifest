@@ -1,0 +1,12 @@
+{
+  "name": "نقاش‌باشی",
+  "short_name": "نقاش‌باشی",
+  "description": "بازی آنلاین نقاشی و حدس کلمه",
+  "lang": "fa",
+  "dir": "rtl",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f1f2ff",
+  "theme_color": "#3a3fb8",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
