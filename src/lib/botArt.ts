@@ -29,13 +29,16 @@ export function planStrokes(art: string, seed: string, attempt = 1): Timed[] {
   const cy = rnd(270, 330)
   const tilt = rnd(-0.09, 0.09)
   const stretch = rnd(0.85, 1.18)
-  const width = Math.round(retry ? rnd(8, 11) : last ? rnd(10, 13) : rnd(5, 8))
+  const width = Math.round(retry ? rnd(13, 16) : last ? rnd(15, 19) : rnd(10, 15))
   let time = rnd(1, 3)
   const out: Timed[] = []
 
   const add = (color: string, path: number[][], w = width) => {
-    const dx = rnd(-7, 7)
-    const dy = rnd(-7, 7)
+    // گاهی خط دقیق سر جایش نمی‌نشیند
+    const sloppy = rnd() < 0.3
+    const dx = rnd(-7, 7) * (sloppy ? 3 : 1)
+    const dy = rnd(-7, 7) * (sloppy ? 3 : 1)
+    const shake = rnd(2.5, sloppy ? 9 : 5)
     const phase = rnd(0, 6)
     const pts: number[][] = []
     let length = 0
@@ -48,7 +51,7 @@ export function planStrokes(art: string, seed: string, attempt = 1): Timed[] {
         const x = (ax + ((bx - ax) * j) / steps - 50) * stretch * flip
         const y = ay + ((by - ay) * j) / steps - 50
         // لرزش دست
-        const wob = Math.sin(length / 9 + phase) * 3.5
+        const wob = Math.sin(length / 9 + phase) * shake
         pts.push([
           Math.round(cx + (x * Math.cos(tilt) - y * Math.sin(tilt)) * scale + dx + wob + rnd(-1.5, 1.5)),
           Math.round(cy + (x * Math.sin(tilt) + y * Math.cos(tilt)) * scale + dy + wob + rnd(-1.5, 1.5)),
@@ -56,7 +59,7 @@ export function planStrokes(art: string, seed: string, attempt = 1): Timed[] {
         length += d / steps
       }
     }
-    const duration = (length * scale) / rnd(190, 330) + 0.3
+    const duration = (length * scale) / (rnd() < 0.25 ? rnd(90, 150) : rnd() < 0.35 ? rnd(380, 520) : rnd(190, 330)) + 0.3
     out.push({ sid: `b${out.length}`, color, width: w, pts, from: time, to: time + duration })
     time += duration + rnd(0.2, 1.3)
   }

@@ -156,7 +156,7 @@ export default function Admin() {
       )}
 
       {error && <p role="alert" className="mb-3 rounded-lg bg-anar-soft px-3 py-2 font-bold text-anar">{error}</p>}
-      {view === 'rooms' ? <TreeAdmin /> : view === 'esm' ? <EsmAdmin /> : view === 'words' ? <WordsAdmin /> : view === 'emoji' ? <EmojiAdmin /> : view === 'feedback' ? <Inbox /> : !data ? <div className="card p-6 text-center">در حال بارگذاری…</div> : <Body query={new URLSearchParams({ view, id, q, status, from, to, page: String(page) }).toString()} reload={() => void load()} view={view} setPeriod={setStatus} period={status} data={data} go={go} remove={remove} removeRecord={removeRecord} />}
+      {view === 'rooms' ? <TreeAdmin /> : view === 'esm' ? <EsmAdmin /> : view === 'words' ? <WordsAdmin /> : view === 'emoji' ? <EmojiAdmin /> : view === 'feedback' ? <Inbox /> : !data ? <div className="card p-6 text-center">در حال بارگذاری…</div> : <Body onWord={(w) => { setQ(w); setPage(0) }} query={new URLSearchParams({ view, id, q, status, from, to, page: String(page) }).toString()} reload={() => void load()} view={view} setPeriod={setStatus} period={status} data={data} go={go} remove={remove} removeRecord={removeRecord} />}
 
       {isList && data && (
         <div className="mt-4 flex justify-center gap-2">
@@ -248,10 +248,10 @@ function Switches() {
   )
 }
 
-function Drawings({ data, remove, query, reload }: { data: any[]; remove: (id: string) => void; query: string; reload: () => void }) {
+function Drawings({ data, remove, query, reload, onWord }: { data: any[]; remove: (id: string) => void; query: string; reload: () => void; onWord: (word: string) => void }) {
   const [picked, setPicked] = useState<Set<string>>(new Set())
   const [busy, setBusy] = useState('')
-  const [train, setTrain] = useState<{ trained: string[]; bots: string[] } | null>(null)
+  const [train, setTrain] = useState<{ trained: string[]; known: string[]; bots: string[]; all: boolean; auto: boolean; words: [string, number][] } | null>(null)
   const [working, setWorking] = useState('')
   const callTrain = async (body?: object) => {
     const res = await fetch('/api/admin/train', body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : undefined).catch(() => null)
@@ -272,6 +272,26 @@ function Drawings({ data, remove, query, reload }: { data: any[]; remove: (id: s
       window.alert('ثبت نشد. دوباره تلاش کن.')
     }
     setWorking('')
+  }
+  // همه‌ی نقاشی‌های آدم‌ها که هنوز در حافظه‌ی ربات نیستند
+  const trainAll = async () => {
+    if (!train) return
+    if (train.all) return void callTrain({ action: 'train_all:off' })
+    await callTrain({ action: 'train_all:on' })
+    let done = 0
+    for (let page = 0; ; page++) {
+      const res = await fetch(`/api/admin/data?view=drawings&page=${page}`).catch(() => null)
+      if (!res?.ok) { window.alert('کامل نشد. دوباره خاموش و روشن کن.'); break }
+      const rows = (await res.json()) as { id: string; word: string | null }[]
+      for (const d of rows) {
+        if (!d.word || train.known.includes(d.id) || train.bots.includes(d.id)) continue
+        setBusy(`ربات دارد یاد می‌گیرد… ${toFa(++done)}`)
+        const vec = await vectorOf(src(d.id)).catch(() => null)
+        if (vec) await callTrain({ action: 'bulk', id: d.id, vec })
+      }
+      if (rows.length < 50) break
+    }
+    setBusy('')
   }
   // با تغییر جست‌وجو یا فیلتر، انتخاب‌ها پاک می‌شوند
   const filter = query.replace(/&page=\d+/, '')
@@ -314,6 +334,21 @@ function Drawings({ data, remove, query, reload }: { data: any[]; remove: (id: s
 
   return (
     <>
+      {train && (
+        <div className="card mb-3 flex flex-wrap items-center gap-2 p-3 text-sm">
+          <button className={`rounded-lg border-2 border-ink px-3 py-2 font-black ${train.all ? 'bg-green-600 text-white' : 'bg-white'}`} disabled={!!busy} onClick={() => void trainAll()}>
+            🎓 آموزش از همه‌ی نقاشی‌ها: {train.all ? 'روشن' : 'خاموش'}
+          </button>
+          <button className={`rounded-lg border-2 border-ink px-3 py-2 font-black ${train.auto ? 'bg-green-600 text-white' : 'bg-white'}`} onClick={() => void callTrain({ action: `train_auto:${train.auto ? 'off' : 'on'}` })}>
+            ♻️ آموزش خودکار از نقاشی‌های بعدی: {train.auto ? 'روشن' : 'خاموش'}
+          </button>
+          <select aria-label="فیلتر کلمه" className="field" value="" onChange={(e) => onWord(e.target.value === '*' ? '' : e.target.value)}>
+            <option value="" disabled>🔎 فیلتر بر اساس کلمه</option>
+            <option value="*">همه‌ی کلمه‌ها</option>
+            {train.words.map(([w, n]) => <option key={w} value={w}>{w} ({toFa(n)})</option>)}
+          </select>
+        </div>
+      )}
       <div className="card sticky top-2 z-10 mb-3 flex flex-wrap items-center gap-2 p-3">
         <button className="btn-plain px-3 py-2 text-sm" disabled={!!busy} onClick={() => void selectAll()}>☑️ انتخاب همه</button>
         {picked.size > 0 && (
@@ -385,9 +420,9 @@ function Inbox() {
   )
 }
 
-type BodyProps = { query: string; reload: () => void; view: View; period: string; setPeriod: (v: string) => void; data: any; go: Go; remove: (id: string) => void; removeRecord: (kind: Kind, id: string) => void }
+type BodyProps = { query: string; reload: () => void; view: View; period: string; setPeriod: (v: string) => void; data: any; go: Go; remove: (id: string) => void; removeRecord: (kind: Kind, id: string) => void; onWord: (word: string) => void }
 
-function Body({ query, reload, view, period, setPeriod, data, go, remove, removeRecord }: BodyProps) {
+function Body({ query, reload, view, period, setPeriod, data, go, remove, removeRecord, onWord }: BodyProps) {
   const gameRow = (g: any, canDelete = false) => (
     <Row key={g.id} icon="🎮" badge={STATUS[g.status]} title={g.code ? `بازی در اتاق ${toFa(g.code)}` : `بازی ${when(g.started_at)}`}
       sub={<>{g.players ? `👥 ${g.players.join('، ')}` : g.score !== undefined ? `امتیاز او: ${n(g.score)}` : ''}{g.code && <> · {when(g.started_at)}</>}</>}
@@ -442,7 +477,7 @@ function Body({ query, reload, view, period, setPeriod, data, go, remove, remove
         open={() => go('player', p.id)} del={() => removeRecord('player', p.id)} />
     )) : <Empty />
 
-  if (view === 'drawings') return data.length ? <Drawings data={data} remove={remove} query={query} reload={reload} /> : <Empty />
+  if (view === 'drawings') return data.length ? <Drawings data={data} remove={remove} query={query} reload={reload} onWord={onWord} /> : <Empty />
 
   if (view === 'player') {
     const p = data.performance

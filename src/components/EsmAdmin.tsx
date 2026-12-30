@@ -10,6 +10,15 @@ const Who = ({ name, bot }: { name: string; bot: boolean }) => (
 
 export default function EsmAdmin() {
   const [data, setData] = useState<Data | null>(null)
+  const [read, setRead] = useState<number[]>(() => {
+    try { return JSON.parse(localStorage.getItem('esm_read') ?? '[]') } catch { return [] }
+  })
+  const markRead = (id: number) => {
+    if (read.includes(id)) return
+    const next = [...read, id].slice(-500)
+    setRead(next)
+    try { localStorage.setItem('esm_read', JSON.stringify(next)) } catch { /* بدون حافظه‌ی مرورگر */ }
+  }
   const call = async (body?: object) => {
     const res = await fetch('/api/admin/esm', body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : undefined).catch(() => null)
     if (res?.ok) setData(await res.json())
@@ -42,8 +51,8 @@ export default function EsmAdmin() {
       <h2 className="mb-2 mt-5 font-black">دست‌های بازی‌شده</h2>
       {!data.games.length && <p className="card p-3 text-sm">هنوز دستی بازی نشده.</p>}
       {data.games.map((g) => (
-        <details key={g.id} className="card mb-2 p-3">
-          <summary className="cursor-pointer text-sm"><b>{g.room}</b> · حرف «{g.letter}» · {new Date(g.at).toLocaleString('fa-IR')}</summary>
+        <details key={g.id} className={`card mb-2 p-3 ${read.includes(g.id) ? 'opacity-70' : 'bg-saffron-soft'}`} onToggle={(e) => e.currentTarget.open && markRead(g.id)}>
+          <summary className="cursor-pointer text-sm">{read.includes(g.id) ? <span className="ml-1 text-xs text-ink/60">✓ دیده‌شده</span> : <span className="ml-1 rounded-md bg-anar px-1.5 text-xs font-bold text-white">جدید</span>}<b>{g.room}</b> · حرف «{g.letter}» · {new Date(g.at).toLocaleString('fa-IR')}</summary>
           <div className="mt-2 grid gap-2 sm:grid-cols-2">
             {g.result.map((r) => (
               <div key={r.id} className="rounded-xl border-2 border-ink p-2">

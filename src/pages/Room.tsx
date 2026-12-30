@@ -156,9 +156,16 @@ export default function Room() {
   }, [roundKey, isPainter, round?.status])
 
   const gameOver = state?.room.game_over ?? null
+  const [showLast, setShowLast] = useState(false)
   useEffect(() => {
-    if (prevGameOver.current === false && gameOver === true) play('end')
+    const justEnded = prevGameOver.current === false && gameOver === true
     prevGameOver.current = gameOver
+    if (!justEnded) return setShowLast(false)
+    play('end')
+    // دست آخر: اول نتیجه‌ی همان دور، بعد امتیاز نهایی
+    setShowLast(true)
+    const id = window.setTimeout(() => setShowLast(false), 3500)
+    return () => window.clearTimeout(id)
   }, [gameOver])
 
   const toggleSound = () => {
@@ -363,6 +370,12 @@ export default function Room() {
         </div>
       )}
 
+      {showLast && state.last_result && (
+        <div className="fixed inset-0 z-50">
+          <ResultBanner result={state.last_result} myName={state.me.nickname} />
+        </div>
+      )}
+
       {!inGame ? (
         <LobbyCard state={state} busy={starting} onStart={(c, cats) => void startGame(c, cats)} onKick={(id) => void kick(id)} />
       ) : (
@@ -415,10 +428,10 @@ export default function Room() {
                 list.forEach((g, i) => { if (/ربات ?(ی|ای|ه|هستی|هست)( |؟|\?|$)|تو ربات|یا ربات|^ *ربات *[؟?]/.test(g.content ?? '')) last = i })
                 return last >= 0 && !list.slice(last + 1).some((g) => g.content?.startsWith('آره'))
               })()}
-              onInk={state.room.is_public ? (ink, strokes) => {
-                reportInk(state.room.code, ink)
+              onInk={(ink, strokes) => {
+                if (state.room.is_public) reportInk(state.room.code, ink)
                 void reportSight(state.room.code, strokes, '#fffdf8')
-              } : undefined}
+              }}
               painterId={round.painter_id}
               myId={me.id}
               canDraw={isPainter && round.status === 'drawing' && secondsLeft > 0}
