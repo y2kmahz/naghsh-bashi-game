@@ -27,7 +27,7 @@ const codeFor = (seed: string) => String(100000 + (hash(`c${seed}`) % 900000))
 function publicRoom(now: number, names: Set<string>, codes: Set<string | null>): PublicRoom | null {
   const era = Math.floor(now / (11 * 60_000))
   for (let n = 0; n < 20; n++) {
-    const name = NAMES[((hash(`pub${era}`) + n) % 20) * 3]
+    const name = NAMES[(((hash(`pub${era}`) + n) % 20) * 3) % NAMES.length]
     const code = codeFor(`${era}-${n}`)
     if (names.has(name) || codes.has(code)) continue
     return { id: `f-pub-${era}-${n}`, code, name, is_public: true, max_players: 8, player_count: 1, status: 'waiting' }
@@ -63,7 +63,7 @@ function privateRoom(slot: 1 | 2, now: number): PublicRoom | null {
     return {
       id: `f-${slot}-${block}-${k}`,
       code: null,
-      name: NAMES[((hash(`n${slot}-${block}`) + k) % 20) * 3 + slot],
+      name: NAMES[(((hash(`n${slot}-${block}`) + k) % 20) * 3 + slot) % NAMES.length],
       is_public: false,
       max_players: 8,
       player_count: count,

@@ -24,7 +24,7 @@ const FILTERS: Partial<Record<View, [string, string][]>> = {
   dashboard: [['day', 'روزانه'], ['week', 'هفتگی'], ['month', 'ماهانه']],
   rooms: [['', 'همه'], ['public', 'عمومی'], ['private', 'خصوصی'], ['waiting', 'منتظر شروع'], ['playing', 'در حال بازی'], ['closed', 'بسته شده']],
   games: [['', 'همه'], ['playing', 'در حال بازی'], ['completed', 'کامل'], ['aborted', 'نیمه‌تمام']],
-  drawings: [['', 'جدیدترین'], ['size', 'حجیم‌ترین']],
+  drawings: [['', 'جدیدترین'], ['human', 'فقط کاربرای واقعی'], ['size', 'حجیم‌ترین']],
 }
 
 const when = (s?: string | null) => (s ? new Date(s).toLocaleString('fa-IR', { dateStyle: 'short', timeStyle: 'short' }) : '—')
