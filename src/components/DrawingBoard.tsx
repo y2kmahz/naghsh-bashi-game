@@ -38,6 +38,8 @@ type Props = {
   subscribed: boolean
   send: (event: 'draw' | 'sync', payload: unknown) => void
   art?: ArtPlan | null
+  /** ربات دارد «تایپ می‌کند»، پس نقاشی‌اش می‌ایستد */
+  artPaused?: boolean
   onInk?: (ink: number, strokes: StrokeData[]) => void
   children?: ReactNode
 }
@@ -62,7 +64,7 @@ const StrokePath = memo(function StrokePath({ d, color, width }: { d: string; co
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-3)
 
 const DrawingBoard = forwardRef<BoardHandle, Props>(function DrawingBoard(
-  { roundKey, painterId, myId, canDraw, tool, color, width, subscribed, send, art, onInk, children },
+  { roundKey, painterId, myId, canDraw, tool, color, width, subscribed, send, art, artPaused, onInk, children },
   ref,
 ) {
   const isPainter = painterId === myId
@@ -241,11 +243,16 @@ const DrawingBoard = forwardRef<BoardHandle, Props>(function DrawingBoard(
 
   // نقاشیِ آماده (بدون نقاشِ زنده) همین‌جا کم‌کم کشیده می‌شود
   const artKey = art?.art
+  const pausedRef = useRef(false)
+  pausedRef.current = !!artPaused
   useEffect(() => {
     if (!art) return
     const at = artTimeline(art.art, art.seed)
-    const t0 = Date.now() - art.elapsed * 1000
+    let t0 = Date.now() - art.elapsed * 1000
+    let frozen = 0
     const id = window.setInterval(() => {
+      if (!pausedRef.current) frozen = 0
+      else if (frozen < 70) { frozen++; t0 += 100; return } // حداکثر ۷ ثانیه
       strokesRef.current = at((Date.now() - t0) / 1000).map((s) => ({ ...s, d: toPath(s.pts) }))
       scheduleRender()
     }, 100)

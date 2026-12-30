@@ -91,3 +91,30 @@ export function rasterize(strokes: StrokeData[], background: string): Float32Arr
   }
   return img
 }
+
+/** «اثر انگشت» نقاشی: لایه‌ی ماقبل آخر مدل، نرمال‌شده و فشرده */
+export function embed({ w }: Model, pixels: Float32Array): Int8Array {
+  let img: Img = { d: pixels, n: 28, c: 1 }
+  for (let i = 0; i < 12; i += 4) img = pool(conv(conv(img, w[i], w[i + 1]), w[i + 2], w[i + 3]))
+  const v = dense(img.d, w[12], w[13]).map(Math.tanh)
+  const len = Math.hypot(...v) || 1
+  return Int8Array.from(v, (x) => Math.round((x / len) * 127 * 4))
+}
+
+export function similarity(a: Int8Array, b: Int8Array) {
+  let ab = 0, aa = 0, bb = 0
+  for (let i = 0; i < a.length; i++) { ab += a[i] * b[i]; aa += a[i] * a[i]; bb += b[i] * b[i] }
+  return ab / (Math.sqrt(aa * bb) || 1)
+}
+export const packVec = (v: Int8Array) => btoa(String.fromCharCode(...new Uint8Array(v.buffer)))
+export const unpackVec = (s: string) => new Int8Array(Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).buffer)
+
+/** خط‌های یک نقاشی ذخیره‌شده (SVG) */
+export function strokesFromSvg(svg: string): StrokeData[] {
+  return Array.from(svg.matchAll(/<path d="([^"]*)"[^>]*?stroke="([^"]+)" stroke-width="([\d.]+)"/g), (m) => {
+    const n = m[1].replace(/l[^A-Za-z]*$/, '').match(/-?\d+(\.\d+)?/g)?.map(Number) ?? []
+    const pts: number[][] = []
+    for (let i = 0; i + 1 < n.length; i += 2) pts.push([n[i], n[i + 1]])
+    return { pts, color: m[2], width: Number(m[3]) } as StrokeData
+  }).filter((s) => s.pts.length)
+}

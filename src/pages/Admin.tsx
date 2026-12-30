@@ -4,6 +4,7 @@ import EmojiAdmin from '../components/EmojiAdmin'
 import WordsAdmin from '../components/WordsAdmin'
 import EsmAdmin from '../components/EsmAdmin'
 import TreeAdmin from '../components/TreeAdmin'
+import { vectorOf } from '../lib/train'
 import Logo from '../components/Logo'
 import { toFa } from '../lib/persian'
 
@@ -250,6 +251,28 @@ function Switches() {
 function Drawings({ data, remove, query, reload }: { data: any[]; remove: (id: string) => void; query: string; reload: () => void }) {
   const [picked, setPicked] = useState<Set<string>>(new Set())
   const [busy, setBusy] = useState('')
+  const [train, setTrain] = useState<{ trained: string[]; bots: string[] } | null>(null)
+  const [working, setWorking] = useState('')
+  const callTrain = async (body?: object) => {
+    const res = await fetch('/api/admin/train', body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : undefined).catch(() => null)
+    if (res?.ok) setTrain(await res.json())
+    else if (body) window.alert('ثبت نشد. دوباره تلاش کن.')
+  }
+  useEffect(() => { void callTrain() }, [])
+  const toggleTrain = async (id: string) => {
+    setWorking(id)
+    try {
+      if (train?.trained.includes(id)) await callTrain({ action: 'remove', id })
+      else {
+        const vec = await vectorOf(src(id))
+        if (vec) await callTrain({ action: 'add', id, vec })
+        else window.alert('این نقاشی خالی است.')
+      }
+    } catch {
+      window.alert('ثبت نشد. دوباره تلاش کن.')
+    }
+    setWorking('')
+  }
   // با تغییر جست‌وجو یا فیلتر، انتخاب‌ها پاک می‌شوند
   const filter = query.replace(/&page=\d+/, '')
   useEffect(() => setPicked(new Set()), [filter])
@@ -310,6 +333,15 @@ function Drawings({ data, remove, query, reload }: { data: any[]; remove: (id: s
               <b>«{d.word ?? '—'}»</b> · {d.painter ?? '—'}<br />
               اتاق {toFa(d.code)} · {when(d.created_at)} · {size(d.size_bytes)}
             </figcaption>
+            {train && d.word && !train.bots.includes(d.id) && (
+              <button
+                className={`rounded-lg border-2 border-ink px-2 py-1 text-xs font-black ${train.trained.includes(d.id) ? 'bg-green-600 text-white' : 'bg-saffron-soft'}`}
+                disabled={!!working}
+                onClick={(e) => { e.stopPropagation(); void toggleTrain(d.id) }}
+              >
+                {working === d.id ? 'در حال ثبت…' : train.trained.includes(d.id) ? '✓ ربات یاد گرفت (لغو)' : '🎓 استفاده برای آموزش ربات'}
+              </button>
+            )}
             <div className="flex justify-between text-xs">
               <a className="font-bold text-lapis underline" href={src(d.id)} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>بزرگ‌نمایی</a>
               <button className="font-bold text-anar" onClick={(e) => { e.stopPropagation(); remove(d.id) }}>حذف</button>

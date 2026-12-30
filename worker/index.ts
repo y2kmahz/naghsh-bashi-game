@@ -195,6 +195,12 @@ async function route(req: Request, env: Env, url: URL): Promise<Response> {
     return json(await rpc(env, 'demo_flags', {}))
   }
   // دسته‌بندی‌های ویژه
+  if (p === '/api/admin/train') {
+    if (req.method !== 'POST') return json(await rpc(env, 'admin_train', {}))
+    const b = (await req.json().catch(() => null)) as { action?: string; id?: string; vec?: unknown } | null
+    if (!b || !['add', 'remove'].includes(b.action ?? '') || !UUID.test(b.id ?? '')) return json({ error: 'bad' }, 400)
+    return json(await rpc(env, 'admin_train', { p_action: b.action, p_round: b.id, p_vec: String(b.vec ?? '').slice(0, 1000) }))
+  }
   if (p === '/api/admin/tree') {
     const b = req.method === 'POST' ? ((await req.json().catch(() => null)) as { action?: string; kind?: string; id?: string } | null) : null
     const kind = (b ? b.kind : url.searchParams.get('kind')) ?? ''

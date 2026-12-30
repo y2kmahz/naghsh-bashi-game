@@ -409,6 +409,12 @@ export default function Room() {
               ref={boardRef}
               roundKey={roundKey}
               art={botArt}
+              artPaused={(() => {
+                const list = state.guesses
+                let last = -1
+                list.forEach((g, i) => { if (/ربات ?(ی|ای|ه|هستی|هست)( |؟|\?|$)|تو ربات|یا ربات|^ *ربات *[؟?]/.test(g.content ?? '')) last = i })
+                return last >= 0 && !list.slice(last + 1).some((g) => g.content?.startsWith('آره'))
+              })()}
               onInk={state.room.is_public ? (ink, strokes) => {
                 reportInk(state.room.code, ink)
                 void reportSight(state.room.code, strokes, '#fffdf8')
