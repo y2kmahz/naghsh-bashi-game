@@ -4,7 +4,7 @@ import EmojiAdmin from '../components/EmojiAdmin'
 import WordsAdmin from '../components/WordsAdmin'
 import EsmAdmin from '../components/EsmAdmin'
 import TreeAdmin from '../components/TreeAdmin'
-import { vectorOf } from '../lib/train'
+import { artOf, vectorOf } from '../lib/train'
 import Logo from '../components/Logo'
 import { toFa } from '../lib/persian'
 
@@ -273,6 +273,24 @@ function Drawings({ data, remove, query, reload, onWord }: { data: any[]; remove
     }
     setWorking('')
   }
+  // نقاشی‌هایی که ربات خودش هم از رویشان می‌کشد
+  const [drawn, setDrawn] = useState<string[]>([])
+  const callArt = async (body?: object) => {
+    const res = await fetch('/api/admin/art', body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : undefined).catch(() => null)
+    if (res?.ok) setDrawn(await res.json())
+    else if (body) window.alert('ثبت نشد. دوباره تلاش کن.')
+  }
+  useEffect(() => { void callArt() }, [])
+  const toggleArt = async (id: string) => {
+    setWorking(id)
+    if (drawn.includes(id)) await callArt({ action: 'remove', id })
+    else {
+      const art = await artOf(src(id)).catch(() => null)
+      if (art) await callArt({ action: 'add', id, art })
+      else window.alert('این نقاشی را نمی‌شود برای ربات ثبت کرد.')
+    }
+    setWorking('')
+  }
   // همه‌ی نقاشی‌های آدم‌ها که هنوز در حافظه‌ی ربات نیستند
   const trainAll = async () => {
     if (!train) return
@@ -375,6 +393,15 @@ function Drawings({ data, remove, query, reload, onWord }: { data: any[]; remove
                 onClick={(e) => { e.stopPropagation(); void toggleTrain(d.id) }}
               >
                 {working === d.id ? 'در حال ثبت…' : train.trained.includes(d.id) ? '✓ ربات یاد گرفت (لغو)' : '🎓 استفاده برای آموزش ربات'}
+              </button>
+            )}
+            {train && d.word && !train.bots.includes(d.id) && (
+              <button
+                className={`rounded-lg border-2 border-ink px-2 py-1 text-xs font-black ${drawn.includes(d.id) ? 'bg-green-600 text-white' : 'bg-firuze-soft'}`}
+                disabled={!!working}
+                onClick={(e) => { e.stopPropagation(); void toggleArt(d.id) }}
+              >
+                {drawn.includes(d.id) ? '✓ ربات این‌طور هم می‌کشد (لغو)' : '✏️ ربات این‌طور هم بکشد'}
               </button>
             )}
             <div className="flex justify-between text-xs">

@@ -23,12 +23,20 @@ export function planStrokes(art: string, seed: string, attempt = 1): Timed[] {
   const rnd = random(attempt === 1 ? seed : `${seed}-${attempt}`)
   const retry = attempt === 2
   const last = attempt === 3
-  const scale = retry ? rnd(5.8, 6.6) : last ? rnd(5.0, 5.4) : rnd(4.2, 5.2)
-  const flip = retry ? -1 : 1
+  // سبک هر دور: اندازه، کشیدگی، کجی، جهت و ترتیب کشیدن فرق می‌کند (در هر سه تلاش یکی است)
+  const style = random(`${seed}-style`)
+  const mirror = style() < 0.5 ? -1 : 1
+  const wide = style(0.72, 1.32)
+  const tall = style(0.72, 1.28)
+  const lean = style(-0.22, 0.22)
+  const order = Math.floor(style(0, 3))
+  const ink = style() < 0.3 ? ['#2f6fd6', '#8a5a33', '#7a7a8c'][Math.floor(style(0, 3))] : COLORS.k
+  const scale = retry ? rnd(5.0, 5.8) : last ? rnd(4.6, 5.0) : rnd(3.4, 4.8)
+  const flip = retry ? -mirror : mirror
   const cx = last ? rnd(310, 350) : rnd(330, 470)
   const cy = rnd(270, 330)
-  const tilt = rnd(-0.09, 0.09)
-  const stretch = rnd(0.85, 1.18)
+  const tilt = rnd(-0.07, 0.07) + lean
+  const stretch = wide
   const width = Math.round(retry ? rnd(13, 16) : last ? rnd(15, 19) : rnd(10, 15))
   let time = rnd(1, 3)
   const out: Timed[] = []
@@ -49,7 +57,7 @@ export function planStrokes(art: string, seed: string, attempt = 1): Timed[] {
       const steps = Math.max(1, Math.round(d / 2.5))
       for (let j = i === 1 ? 0 : 1; j <= steps; j++) {
         const x = (ax + ((bx - ax) * j) / steps - 50) * stretch * flip
-        const y = ay + ((by - ay) * j) / steps - 50
+        const y = (ay + ((by - ay) * j) / steps - 50) * tall
         // لرزش دست
         const wob = Math.sin(length / 9 + phase) * shake
         pts.push([
@@ -67,6 +75,8 @@ export function planStrokes(art: string, seed: string, attempt = 1): Timed[] {
   // یک کلمه می‌تواند چند طرح داشته باشد (جدا با |)؛ هر دور یکی انتخاب می‌شود
   const variants = art.split('|')
   const shapes = variants[Math.floor(random(`${seed}-v`)() * variants.length)].split(';')
+  if (order === 1) shapes.reverse()
+  else if (order === 2) shapes.push(...shapes.splice(0, Math.ceil(shapes.length / 2)))
   if (retry) shapes.reverse()
   // تلاش سوم: اول شکل‌های بزرگ، و پررنگ‌کردنِ اولین شکل
   if (last) {
@@ -77,7 +87,7 @@ export function planStrokes(art: string, seed: string, attempt = 1): Timed[] {
   shapes.forEach((shape, index) => {
     const [kind, ...rest] = shape.split(' ')
     const [type, c] = kind.split(':')
-    const color = COLORS[c || 'k']
+    const color = c ? COLORS[c] : ink
     const v = rest.map(Number)
     let path: number[][] = []
     if (type === 'l') {

@@ -201,6 +201,12 @@ async function route(req: Request, env: Env, url: URL): Promise<Response> {
     if (!b || !['add', 'bulk', 'remove', 'train_all:on', 'train_all:off', 'train_auto:on', 'train_auto:off'].includes(b.action ?? '') || (b.id && !UUID.test(b.id))) return json({ error: 'bad' }, 400)
     return json(await rpc(env, 'admin_train', { p_action: b.action, p_round: b.id || null, p_vec: String(b.vec ?? '').slice(0, 1000) }))
   }
+  if (p === '/api/admin/art') {
+    if (req.method !== 'POST') return json(await rpc(env, 'admin_art', {}))
+    const b = (await req.json().catch(() => null)) as { action?: string; id?: string; art?: unknown } | null
+    if (!b || !['add', 'remove'].includes(b.action ?? '') || !UUID.test(b.id ?? '')) return json({ error: 'bad' }, 400)
+    return json(await rpc(env, 'admin_art', { p_action: b.action, p_round: b.id, p_art: String(b.art ?? '').slice(0, 3600) }))
+  }
   if (p === '/api/admin/tree') {
     const b = req.method === 'POST' ? ((await req.json().catch(() => null)) as { action?: string; kind?: string; id?: string } | null) : null
     const kind = (b ? b.kind : url.searchParams.get('kind')) ?? ''
