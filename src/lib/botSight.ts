@@ -1,8 +1,7 @@
 import { getToken } from './identity'
-import { embed, parseModel, predict, rasterize, similarity, unpackVec, type Model } from './doodle'
+import { embed, packVec, parseModel, predict, rasterize, similarity, unpackVec, type Model } from './doodle'
 import { supabase } from './supabase'
 import { looksWritten } from './textMatch'
-import { embed as vectorize, packVec } from './doodle'
 import type { StrokeData } from './types'
 
 let loading: Promise<Model> | null = null
@@ -53,7 +52,8 @@ export async function reportSight(code: string, strokes: StrokeData[], backgroun
       // مقایسه‌ی دقیق‌تر با جواب درست
       const near = close || all.slice(0, 25).some((x) => x.p >= 0.015 && (hint?.labels ?? []).includes(x.label))
       if (near) labels = [...labels.slice(0, 7), 'near']
-      void supabase!.rpc('bot_learn', { p_code: code, p_token: getToken(), p_vec: packVec(vectorize(model, img)) })
+      // بدون await (یا then) درخواست اصلاً فرستاده نمی‌شود
+      await supabase!.rpc('bot_learn', { p_code: code, p_token: getToken(), p_vec: packVec(embed(model, img)) })
     }
     await supabase!.rpc('bot_see', { p_code: code, p_token: getToken(), p_labels: labels })
   } catch {
