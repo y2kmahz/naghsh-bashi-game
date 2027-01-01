@@ -10,6 +10,7 @@ export function reportInk(code: string, ink: number) {
 export function useBot(code: string, roundKey: string): ArtPlan | null {
   const [plan, setPlan] = useState<(ArtPlan & { key: string }) | null>(null)
   useEffect(() => {
+    setPlan(null) // طرح دور قبل هیچ‌وقت به دور بعد نمی‌رسد
     if (!code) return
     let alive = true
     const tick = async () => {

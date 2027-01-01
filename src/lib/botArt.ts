@@ -26,27 +26,23 @@ export function planStrokes(art: string, seed: string, attempt = 1): Timed[] {
   // سبک هر دور: اندازه، کشیدگی، کجی، جهت و ترتیب کشیدن فرق می‌کند (در هر سه تلاش یکی است)
   const style = random(`${seed}-style`)
   const mirror = style() < 0.5 ? -1 : 1
-  const wide = style(0.72, 1.32)
-  const tall = style(0.72, 1.28)
-  const lean = style(-0.22, 0.22)
-  const order = Math.floor(style(0, 3))
-  const ink = style() < 0.3 ? ['#2f6fd6', '#8a5a33', '#7a7a8c'][Math.floor(style(0, 3))] : COLORS.k
-  const scale = retry ? rnd(5.0, 5.8) : last ? rnd(4.6, 5.0) : rnd(3.4, 4.8)
+  const wide = style(0.92, 1.1)
+  const tall = style(0.93, 1.07)
+  const ink = COLORS.k
+  const scale = retry ? rnd(4.8, 5.4) : last ? rnd(4.6, 5.0) : rnd(4.0, 4.8)
   const flip = retry ? -mirror : mirror
-  const cx = last ? rnd(310, 350) : rnd(330, 470)
-  const cy = rnd(270, 330)
-  const tilt = rnd(-0.07, 0.07) + lean
+  const cx = rnd(350, 450)
+  const cy = rnd(280, 320)
+  const tilt = rnd(-0.04, 0.04)
   const stretch = wide
-  const width = Math.round(retry ? rnd(13, 16) : last ? rnd(15, 19) : rnd(10, 15))
-  let time = rnd(1, 3)
+  const width = Math.round(retry ? rnd(10, 12) : last ? rnd(11, 13) : rnd(9, 12))
+  let time = rnd(0.6, 1.4)
   const out: Timed[] = []
 
   const add = (color: string, path: number[][], w = width) => {
-    // گاهی خط دقیق سر جایش نمی‌نشیند
-    const sloppy = rnd() < 0.3
-    const dx = rnd(-7, 7) * (sloppy ? 3 : 1)
-    const dy = rnd(-7, 7) * (sloppy ? 3 : 1)
-    const shake = rnd(2.5, sloppy ? 9 : 5)
+    const dx = rnd(-2, 2)
+    const dy = rnd(-2, 2)
+    const shake = rnd(0.6, 1.6)
     const phase = rnd(0, 6)
     const pts: number[][] = []
     let length = 0
@@ -61,22 +57,21 @@ export function planStrokes(art: string, seed: string, attempt = 1): Timed[] {
         // لرزش دست
         const wob = Math.sin(length / 9 + phase) * shake
         pts.push([
-          Math.round(cx + (x * Math.cos(tilt) - y * Math.sin(tilt)) * scale + dx + wob + rnd(-1.5, 1.5)),
-          Math.round(cy + (x * Math.sin(tilt) + y * Math.cos(tilt)) * scale + dy + wob + rnd(-1.5, 1.5)),
+          Math.round(cx + (x * Math.cos(tilt) - y * Math.sin(tilt)) * scale + dx + wob + rnd(-0.6, 0.6)),
+          Math.round(cy + (x * Math.sin(tilt) + y * Math.cos(tilt)) * scale + dy + wob + rnd(-0.6, 0.6)),
         ])
         length += d / steps
       }
     }
-    const duration = (length * scale) / (rnd() < 0.25 ? rnd(90, 150) : rnd() < 0.35 ? rnd(380, 520) : rnd(190, 330)) + 0.3
+    const duration = (length * scale) / rnd(420, 700) + 0.12
     out.push({ sid: `b${out.length}`, color, width: w, pts, from: time, to: time + duration })
-    time += duration + rnd(0.2, 1.3)
+    time += duration + rnd(0.08, 0.4)
   }
 
   // یک کلمه می‌تواند چند طرح داشته باشد (جدا با |)؛ هر دور یکی انتخاب می‌شود
   const variants = art.split('|')
-  const shapes = variants[Math.floor(random(`${seed}-v`)() * variants.length)].split(';')
-  if (order === 1) shapes.reverse()
-  else if (order === 2) shapes.push(...shapes.splice(0, Math.ceil(shapes.length / 2)))
+  // هر تلاش از یک طرحِ دیگر (اگر بیش از یکی باشد)
+  const shapes = variants[(Math.floor(random(`${seed}-v`)() * variants.length) + attempt - 1) % variants.length].split(';')
   if (retry) shapes.reverse()
   // تلاش سوم: اول شکل‌های بزرگ، و پررنگ‌کردنِ اولین شکل
   if (last) {
@@ -102,7 +97,7 @@ export function planStrokes(art: string, seed: string, attempt = 1): Timed[] {
       }
     }
     // گاهی یک خط اشتباه می‌کشد و پاکش می‌کند
-    if (index === slip && rnd() < 0.45) {
+    if (index === slip && rnd() < 0.1) {
       const wrong = [path[0], [path[0][0] + rnd(-25, 25), path[0][1] + rnd(-25, 25)]]
       const before = out.length
       add(color, wrong)

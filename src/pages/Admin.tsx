@@ -274,6 +274,10 @@ function Drawings({ data, remove, query, reload, onWord }: { data: any[]; remove
     }
     setWorking('')
   }
+  const [allWords, setAllWords] = useState<string[]>([])
+  useEffect(() => {
+    void fetch('/api/admin/words').then((r) => (r.ok ? r.json() : [])).then((l: { word: string }[]) => setAllWords(l.map((w) => w.word))).catch(() => {})
+  }, [])
   // نقاشی‌هایی که ربات خودش هم از رویشان می‌کشد
   const [drawn, setDrawn] = useState<string[]>([])
   const callArt = async (body?: object) => {
@@ -361,11 +365,11 @@ function Drawings({ data, remove, query, reload, onWord }: { data: any[]; remove
           <button className={`rounded-lg border-2 border-ink px-3 py-2 font-black ${train.auto ? 'bg-green-600 text-white' : 'bg-white'}`} onClick={() => void callTrain({ action: `train_auto:${train.auto ? 'off' : 'on'}` })}>
             ♻️ آموزش خودکار از نقاشی‌های بعدی: {train.auto ? 'روشن' : 'خاموش'}
           </button>
-          <select aria-label="فیلتر کلمه" className="field" value="" onChange={(e) => onWord(e.target.value === '*' ? '' : e.target.value)}>
-            <option value="" disabled>🔎 فیلتر بر اساس کلمه</option>
-            <option value="*">همه‌ی کلمه‌ها</option>
-            {train.words.map(([w, n]) => <option key={w} value={w}>{w} ({toFa(n)})</option>)}
-          </select>
+          <input
+            className="field min-w-0 flex-1" list="all-words" placeholder="🔎 نقاشی‌های کدام کلمه؟" aria-label="فیلتر کلمه" value={query}
+            onChange={(e) => onWord(e.target.value)}
+          />
+          <datalist id="all-words">{allWords.map((w) => <option key={w} value={w} />)}</datalist>
         </div>
       )}
       <div className="card sticky top-2 z-10 mb-3 flex flex-wrap items-center gap-2 p-3">

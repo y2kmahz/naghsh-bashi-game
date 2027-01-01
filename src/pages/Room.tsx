@@ -126,7 +126,7 @@ export default function Room() {
   const deadlineIso = round ? (round.status === 'choosing' ? round.choose_deadline : round.ends_at) : null
   const secondsLeft = deadlineIso ? Math.max(0, Math.ceil((Date.parse(deadlineIso) - serverNow) / 1000)) : 0
   const roundKey = state && round ? `${state.room.code}-${round.number}` : ''
-  const botArt = useBot(state?.room.is_public ? state.room.code : '', roundKey)
+  const botArt = useBot(state?.room.is_public ? state.room.code : '', `${roundKey}-${round?.painter_id}-${round?.status}`)
 
   // وقتی زمان تمام شد، سریع وضعیت را از سرور می‌گیریم
   const expired = Boolean(round) && secondsLeft === 0
@@ -421,7 +421,7 @@ export default function Room() {
               key={roundKey}
               ref={boardRef}
               roundKey={roundKey}
-              art={botArt}
+              art={!isPainter && round.status === 'drawing' ? botArt : null}
               artPaused={(() => {
                 const list = state.guesses
                 let last = -1

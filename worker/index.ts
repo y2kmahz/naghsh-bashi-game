@@ -213,6 +213,15 @@ async function route(req: Request, env: Env, url: URL): Promise<Response> {
     if (!b) return json({ error: 'bad' }, 400)
     return json(await rpc(env, 'admin_support', { p_on: typeof b.on === 'boolean' ? b.on : null, p_minutes: Number.isInteger(b.minutes) ? b.minutes : null }))
   }
+  if (p === '/api/admin/draw') {
+    const b = req.method === 'POST' ? ((await req.json().catch(() => null)) as { action?: string; word?: unknown; slot?: unknown; art?: unknown; vec?: unknown } | null) : null
+    if (req.method === 'POST' && (!b || !['save', 'delete'].includes(b.action ?? '') || !Number.isInteger(b.slot))) return json({ error: 'bad' }, 400)
+    const word = String((b ? b.word : url.searchParams.get('word')) ?? '').slice(0, 30)
+    return json(await rpc(env, 'admin_draw', {
+      p_action: b?.action ?? 'get', p_word: word, p_slot: b?.slot ?? null,
+      p_art: String(b?.art ?? '').slice(0, 3600), p_vec: String(b?.vec ?? '').slice(0, 1000),
+    }))
+  }
   if (p === '/api/admin/tree') {
     const b = req.method === 'POST' ? ((await req.json().catch(() => null)) as { action?: string; kind?: string; id?: string } | null) : null
     const kind = (b ? b.kind : url.searchParams.get('kind')) ?? ''
