@@ -40,6 +40,8 @@ type Props = {
   art?: ArtPlan | null
   /** ربات دارد «تایپ می‌کند»، پس نقاشی‌اش می‌ایستد */
   artPaused?: boolean
+  /** هر بار زیاد شود، ربات همان لحظه سراغ مدل بعدی می‌رود */
+  artSkip?: number
   onInk?: (ink: number, strokes: StrokeData[]) => void
   children?: ReactNode
 }
@@ -64,7 +66,7 @@ const StrokePath = memo(function StrokePath({ d, color, width }: { d: string; co
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-3)
 
 const DrawingBoard = forwardRef<BoardHandle, Props>(function DrawingBoard(
-  { roundKey, painterId, myId, canDraw, tool, color, width, subscribed, send, art, artPaused, onInk, children },
+  { roundKey, painterId, myId, canDraw, tool, color, width, subscribed, send, art, artPaused, artSkip = 0, onInk, children },
   ref,
 ) {
   const isPainter = painterId === myId
@@ -245,14 +247,23 @@ const DrawingBoard = forwardRef<BoardHandle, Props>(function DrawingBoard(
   const artKey = art?.art
   const pausedRef = useRef(false)
   pausedRef.current = !!artPaused
+  const skipRef = useRef(artSkip)
+  skipRef.current = artSkip
   useEffect(() => {
     if (!art) return
     const at = artTimeline(art.art, art.seed)
     let t0 = Date.now() - art.elapsed * 1000
     let frozen = 0
+    let skipped = skipRef.current
     const id = window.setInterval(() => {
       if (!pausedRef.current) frozen = 0
       else if (frozen < 70) { frozen++; t0 += 100; return } // حداکثر ۷ ثانیه
+      if (skipRef.current > skipped) {
+        const now = (Date.now() - t0) / 1000
+        const next = at.next(now)
+        if (next !== null) t0 -= (next - now) * 1000
+      }
+      skipped = skipRef.current
       strokesRef.current = at((Date.now() - t0) / 1000).map((s) => ({ ...s, d: toPath(s.pts) }))
       scheduleRender()
     }, 100)

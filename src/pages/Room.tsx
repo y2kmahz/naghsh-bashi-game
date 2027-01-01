@@ -422,6 +422,7 @@ export default function Room() {
               ref={boardRef}
               roundKey={roundKey}
               art={!isPainter && round.status === 'drawing' ? botArt : null}
+              artSkip={state.guesses.filter((g) => /[?؟]/.test(g.content ?? '') && !/ربات|bot/.test(g.content ?? '')).length}
               artPaused={(() => {
                 const list = state.guesses
                 let last = -1

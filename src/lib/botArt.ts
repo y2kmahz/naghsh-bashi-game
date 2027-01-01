@@ -19,10 +19,21 @@ function random(seed: string) {
 
 // try 1: اولین تلاش. try 2: آینه‌ای، بزرگ‌تر، ترتیب برعکس.
 // try 3: پررنگ و درشت، شکل اصلی دوبار، با فلشی که به نقاشی اشاره می‌کند
+// طرح‌های آموزشی نقطه‌های ریز و پله‌پله دارند؛ صاف می‌شوند (گوشه‌های طرح‌های آماده دست نمی‌خورد)
+function smooth(path: number[][]) {
+  const length = path.slice(1).reduce((sum, p, i) => sum + Math.hypot(p[0] - path[i][0], p[1] - path[i][1]), 0)
+  if (path.length < 8 || length / (path.length - 1) > 7) return path
+  let out = path
+  for (let pass = 0; pass < 3; pass++)
+    out = out.map((p, i) => (i === 0 || i === out.length - 1 ? p : [(out[i - 1][0] + 2 * p[0] + out[i + 1][0]) / 4, (out[i - 1][1] + 2 * p[1] + out[i + 1][1]) / 4]))
+  return out
+}
+
 export function planStrokes(art: string, seed: string, attempt = 1): Timed[] {
   const rnd = random(attempt === 1 ? seed : `${seed}-${attempt}`)
-  const retry = attempt === 2
-  const last = attempt === 3
+  // تلاش‌ها به سه روش تکرار می‌شوند: معمولی، برعکس، و اول بزرگ‌ها
+  const retry = (attempt - 1) % 3 === 1
+  const last = (attempt - 1) % 3 === 2
   // سبک هر دور: اندازه، کشیدگی، کجی، جهت و ترتیب کشیدن فرق می‌کند (در هر سه تلاش یکی است)
   const style = random(`${seed}-style`)
   const mirror = style() < 0.5 ? -1 : 1
@@ -42,8 +53,6 @@ export function planStrokes(art: string, seed: string, attempt = 1): Timed[] {
   const add = (color: string, path: number[][], w = width) => {
     const dx = rnd(-2, 2)
     const dy = rnd(-2, 2)
-    const shake = rnd(0.6, 1.6)
-    const phase = rnd(0, 6)
     const pts: number[][] = []
     let length = 0
     for (let i = 1; i < path.length; i++) {
@@ -54,11 +63,9 @@ export function planStrokes(art: string, seed: string, attempt = 1): Timed[] {
       for (let j = i === 1 ? 0 : 1; j <= steps; j++) {
         const x = (ax + ((bx - ax) * j) / steps - 50) * stretch * flip
         const y = (ay + ((by - ay) * j) / steps - 50) * tall
-        // لرزش دست
-        const wob = Math.sin(length / 9 + phase) * shake
         pts.push([
-          Math.round(cx + (x * Math.cos(tilt) - y * Math.sin(tilt)) * scale + dx + wob + rnd(-0.6, 0.6)),
-          Math.round(cy + (x * Math.sin(tilt) + y * Math.cos(tilt)) * scale + dy + wob + rnd(-0.6, 0.6)),
+          Math.round(cx + (x * Math.cos(tilt) - y * Math.sin(tilt)) * scale + dx),
+          Math.round(cy + (x * Math.sin(tilt) + y * Math.cos(tilt)) * scale + dy),
         ])
         length += d / steps
       }
@@ -87,6 +94,7 @@ export function planStrokes(art: string, seed: string, attempt = 1): Timed[] {
     let path: number[][] = []
     if (type === 'l') {
       for (let i = 0; i < v.length; i += 2) path.push([v[i], v[i + 1]])
+      path = smooth(path)
     } else {
       // دایره‌ها از جای تصادفی شروع می‌شوند و دقیق بسته نمی‌شوند
       const start = type === 'e' ? rnd(0, 360) : v[4]
@@ -114,22 +122,27 @@ export function planStrokes(art: string, seed: string, attempt = 1): Timed[] {
   return out
 }
 
-// نقاشی کاملِ هر لحظه: تلاش اول، پاک کردن و تلاش دوم، و در آخر تلاش سوم
+// نقاشی کاملِ هر لحظه: اگر کسی حدس نزند، پاک می‌شود و یک مدل دیگر کشیده می‌شود
 export function artTimeline(art: string, seed: string) {
-  // هر تلاش در بازه‌ی خودش جا می‌شود تا سومی هم پیش از پایان دور تمام شود
-  const fit = (attempt: number, start: number, end: number) => {
-    const plan = planStrokes(art, seed, attempt)
+  const tries: { plan: Timed[]; end: number }[] = []
+  let start = 0
+  while (start < 70) {
+    const plan = planStrokes(art, seed, tries.length + 1)
     const length = Math.max(...plan.map((s) => s.to))
-    const k = Math.min(1, (end - start) / length)
-    return plan.map((s) => ({ ...s, from: start + s.from * k, to: start + s.to * k }))
+    const k = Math.min(1, 16 / length)
+    const moved = plan.map((s) => ({ ...s, from: start + s.from * k, to: start + s.to * k }))
+    // چند ثانیه فرصت حدس زدن، بعد تلاش بعدی
+    const end = Math.max(start + length * k + 5, start + 12)
+    tries.push({ plan: moved, end })
+    start = end + 0.8
   }
-  const done = (plan: Timed[]) => Math.max(...plan.map((s) => s.to))
-  const first = fit(1, 0, 25)
-  const clear1 = Math.max(27, done(first) + 6)
-  const second = fit(2, clear1 + 2, 50)
-  const clear2 = Math.max(54, done(second) + 6)
-  const third = fit(3, clear2 + 2, 80)
-  return (t: number): StrokeData[] => visibleStrokes(t < clear1 ? first : t < clear2 ? second : third, t)
+  const at = (t: number): StrokeData[] => visibleStrokes((tries.find((x) => t < x.end) ?? tries[tries.length - 1]).plan, t)
+  /** لحظه‌ی شروع تلاش بعدی (اگر باشد) */
+  at.next = (t: number) => {
+    const i = tries.findIndex((x) => t < x.end)
+    return i >= 0 && i < tries.length - 1 ? tries[i].end + 0.8 : null
+  }
+  return at
 }
 
 export function visibleStrokes(plan: Timed[], t: number): StrokeData[] {
