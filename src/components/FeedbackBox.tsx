@@ -27,6 +27,16 @@ export default function FeedbackBox() {
     if (Array.isArray(data)) setItems(data)
   }, [])
   useEffect(() => void load(), [load])
+  // از اعلان «جواب پیامت رسید»
+  useEffect(() => {
+    const show = () => {
+      setOpen(true)
+      void load()
+      window.setTimeout(() => document.getElementById('feedback')?.scrollIntoView({ behavior: 'smooth' }), 100)
+    }
+    window.addEventListener('open-feedback', show)
+    return () => window.removeEventListener('open-feedback', show)
+  }, [load])
 
   const latest = items.reduce((max, i) => (i.replied_at && i.reply && i.replied_at > max ? i.replied_at : max), '')
   const unread = latest > seen
@@ -53,7 +63,7 @@ export default function FeedbackBox() {
   }
 
   return (
-    <section className="mx-auto mt-10 w-full max-w-xl px-3">
+    <section id="feedback" className="mx-auto mt-10 w-full max-w-xl px-3">
       <button className="btn-plain w-full" aria-expanded={open} onClick={() => setOpen(!open)}>
         📮 انتقادها و پیشنهادها
         {unread && <span className="ms-2 rounded-full bg-anar px-2 text-xs text-white">جواب جدید</span>}

@@ -207,6 +207,12 @@ async function route(req: Request, env: Env, url: URL): Promise<Response> {
     if (!b || !['add', 'remove'].includes(b.action ?? '') || !UUID.test(b.id ?? '')) return json({ error: 'bad' }, 400)
     return json(await rpc(env, 'admin_art', { p_action: b.action, p_round: b.id, p_art: String(b.art ?? '').slice(0, 3600) }))
   }
+  if (p === '/api/admin/support') {
+    if (req.method !== 'POST') return json(await rpc(env, 'admin_support', {}))
+    const b = (await req.json().catch(() => null)) as { on?: unknown; minutes?: unknown } | null
+    if (!b) return json({ error: 'bad' }, 400)
+    return json(await rpc(env, 'admin_support', { p_on: typeof b.on === 'boolean' ? b.on : null, p_minutes: Number.isInteger(b.minutes) ? b.minutes : null }))
+  }
   if (p === '/api/admin/tree') {
     const b = req.method === 'POST' ? ((await req.json().catch(() => null)) as { action?: string; kind?: string; id?: string } | null) : null
     const kind = (b ? b.kind : url.searchParams.get('kind')) ?? ''

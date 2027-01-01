@@ -5,6 +5,7 @@ import WordsAdmin from '../components/WordsAdmin'
 import EsmAdmin from '../components/EsmAdmin'
 import TreeAdmin from '../components/TreeAdmin'
 import { artOf, vectorOf } from '../lib/train'
+import SupportSettings from '../components/SupportSettings'
 import Logo from '../components/Logo'
 import { toFa } from '../lib/persian'
 
@@ -156,7 +157,7 @@ export default function Admin() {
       )}
 
       {error && <p role="alert" className="mb-3 rounded-lg bg-anar-soft px-3 py-2 font-bold text-anar">{error}</p>}
-      {view === 'rooms' ? <TreeAdmin /> : view === 'esm' ? <EsmAdmin /> : view === 'words' ? <WordsAdmin /> : view === 'emoji' ? <EmojiAdmin /> : view === 'feedback' ? <Inbox /> : !data ? <div className="card p-6 text-center">در حال بارگذاری…</div> : <Body onWord={(w) => { setQ(w); setPage(0) }} query={new URLSearchParams({ view, id, q, status, from, to, page: String(page) }).toString()} reload={() => void load()} view={view} setPeriod={setStatus} period={status} data={data} go={go} remove={remove} removeRecord={removeRecord} />}
+      {view === 'rooms' ? <TreeAdmin /> : view === 'esm' ? <EsmAdmin /> : view === 'words' ? <WordsAdmin /> : view === 'emoji' ? <EmojiAdmin /> : view === 'feedback' ? <><SupportSettings /><Inbox /></> : !data ? <div className="card p-6 text-center">در حال بارگذاری…</div> : <Body onWord={(w) => { setQ(w); setPage(0) }} query={new URLSearchParams({ view, id, q, status, from, to, page: String(page) }).toString()} reload={() => void load()} view={view} setPeriod={setStatus} period={status} data={data} go={go} remove={remove} removeRecord={removeRecord} />}
 
       {isList && data && (
         <div className="mt-4 flex justify-center gap-2">

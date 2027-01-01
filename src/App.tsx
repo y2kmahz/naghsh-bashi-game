@@ -5,6 +5,7 @@ import Emoji from './pages/Emoji'
 import EsmFamil from './pages/EsmFamil'
 import Home from './pages/Home'
 import Room from './pages/Room'
+import SupportNotice from './components/SupportNotice'
 import { ToastProvider } from './components/Toast'
 import { isConfigured } from './lib/supabase'
 
@@ -37,6 +38,7 @@ export default function App() {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       <Mascot />
+      <SupportNotice />
     </ToastProvider>
   )
 }
